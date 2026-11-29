@@ -144,9 +144,21 @@ print(shared_value + 1)
 $endpy
 EOF
 HOME="$TMP/home" "$SHAII" --check "$TMP/pyinit-check.shay"
+cat > "$TMP/pyinit-missing-entry.shay" <<'EOF'
+$initpy
+print("PyInit must be enabled")
+$endpy
+EOF
+if "$GSHAI" -ob "$TMP/pyinit-invalid.sho" "$TMP/pyinit-missing-entry.shay" 2>"$TMP/pyinit-invalid-diagnostics"; then
+    echo "expected gshai to reject Python blocks without '$useentry pyinit'" >&2
+    exit 1
+fi
+grep -F "'$initpy' requires '$useentry pyinit' before the block" "$TMP/pyinit-invalid-diagnostics" >/dev/null
 HOME="$TMP/home" "$GSHAI" -ob "$TMP/pyinit.sho" "$TMP/pyinit-check.shay"
 test -s "$TMP/pyinit.sho"
-HOME="$TMP/home" "$GSHAI" -o "$TMP/pyinit-app" "$TMP/pyinit.sho"
+# Linking must not need the original .shpak: its runtime resources live in the .sho.
+rm -f "$TMP/home/.shay/entries/pyinit.shpak"
+"$GSHAI" -o "$TMP/pyinit-app" "$TMP/pyinit.sho"
 if [ -f "$TMP/pyinit-app.exe" ]; then
     test -s "$TMP/pyinit-app.exe"
 else
