@@ -179,7 +179,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    if(!ctx.classes.count(s.name))diagnose(ctx,file,s.line,"unknown class '"+s.name+"' inside "+bodyLabel);
   }else if(s.kind==shay::StatementKind::LogText&&(!ctx.log_file_name_set&&!ctx.log_file_extension_set)){
    diagnose(ctx,file,s.line,"'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use");
-  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText){
+  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock){
    diagnose(ctx,file,s.line,"unsupported statement inside function body");
   }
  }
@@ -441,6 +441,8 @@ std::string shell_quote(const std::string&value){
 void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const BuildContext&ctx,const std::string&indent,const std::string&function_name=""){
  for(const auto&s:body){
   switch(s.kind){
+   case shay::StatementKind::PythonBlock:
+    out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\\n";break;
    case shay::StatementKind::MarkFailure:
     if(!function_name.empty()){
      out<<indent<<"shay_failures["<<cpp_string(function_name)<<"]="<<cpp_string("function explicitly marked as failed")<<"; shay_handled_failures.erase("<<cpp_string(function_name)<<");\n";
