@@ -150,7 +150,7 @@ print("PyInit must be enabled")
 $endpy
 EOF
 if "$GSHAI" -ob "$TMP/pyinit-invalid.sho" "$TMP/pyinit-missing-entry.shay" 2>"$TMP/pyinit-invalid-diagnostics"; then
-    echo "expected gshai to reject Python blocks without '$useentry pyinit'" >&2
+    echo 'expected gshai to reject Python blocks without $useentry pyinit' >&2
     exit 1
 fi
 grep -F "'$initpy' requires '$useentry pyinit' before the block" "$TMP/pyinit-invalid-diagnostics" >/dev/null
