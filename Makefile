@@ -79,9 +79,10 @@ install: build
 	$(INSTALL) -m 0755 "$(COMPILER)" "$(DESTDIR)$(BINDIR)/gshai"
 	$(INSTALL) -m 0755 "$(INTERPRETER)" "$(DESTDIR)$(BINDIR)/shaii"
 	$(INSTALL) -m 0755 "$(ENTRY_PACKER)" "$(DESTDIR)$(BINDIR)/shentrypak"
-	$(INSTALL) -d "$(DESTDIR)$(SHAREDIR)/siil"
+	$(INSTALL) -d "$(DESTDIR)$(SHAREDIR)/siil" "$(DESTDIR)$(SHAREDIR)/include"
 	$(INSTALL) -m 0644 srchfile/siil/*.shaii "$(DESTDIR)$(SHAREDIR)/siil/"
 	$(INSTALL) -m 0644 srchfile/siil/README.md "$(DESTDIR)$(SHAREDIR)/siil/README.md"
+	$(INSTALL) -m 0644 src/pyinit_runtime.hpp "$(DESTDIR)$(SHAREDIR)/include/pyinit_runtime.hpp"
 
 # Usage: make insent /path/to/a/folder/of/shpak/files
 # The extra path is accepted as a make goal so the requested positional syntax works.
@@ -102,8 +103,8 @@ insent:
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/gshai" "$(DESTDIR)$(BINDIR)/shaii" "$(DESTDIR)$(BINDIR)/shentrypak"
 	@for lib in srchfile/siil/*.shaii; do rm -f "$(DESTDIR)$(SHAREDIR)/siil/${lib##*/}"; done
-	rm -f "$(DESTDIR)$(SHAREDIR)/siil/README.md"
-	-rmdir "$(DESTDIR)$(SHAREDIR)/siil" "$(DESTDIR)$(SHAREDIR)"
+	rm -f "$(DESTDIR)$(SHAREDIR)/siil/README.md" "$(DESTDIR)$(SHAREDIR)/include/pyinit_runtime.hpp"
+	-rmdir "$(DESTDIR)$(SHAREDIR)/siil" "$(DESTDIR)$(SHAREDIR)/include" "$(DESTDIR)$(SHAREDIR)"
 
 debug:
 	$(MAKE) BUILD_DIR=build/debug CXXFLAGS="-std=c++20 -O0 -g3 -Wall -Wextra -Wpedantic" CFLAGS="-std=c11 -O0 -g3 -Wall -Wextra -Wpedantic" build
