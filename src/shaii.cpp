@@ -31,6 +31,8 @@
 namespace fs=std::filesystem;
 namespace {
 constexpr char StringMarker='\x01';
+constexpr char UndefinedMarker='\x02';
+std::string value_text(const std::string&value){return !value.empty()&&value.front()==UndefinedMarker?"undef":value;}
 struct Diagnostic{fs::path file;std::size_t line;std::string message;};
 struct Context{
  std::unordered_map<std::string,std::string> values;
@@ -76,7 +78,7 @@ bool interpolate_string(const std::string&source,const Context&ctx,const NumberS
     if(valid){
      auto number=scope.find(name);
      if(number!=scope.end()){std::ostringstream value;value<<std::setprecision(15)<<number->second;result+=value.str();}
-     else{auto value=ctx.values.find(name);if(value==ctx.values.end()){failure="unknown interpolation variable '"+name+"'";return false;}result+=value->second;}
+     else{auto value=ctx.values.find(name);if(value==ctx.values.end()){failure="unknown interpolation variable '"+name+"'";return false;}result+=value_text(value->second);}
      i=end+2;continue;
     }
    }
@@ -237,7 +239,7 @@ auto set=ctx.sets.find(name);
      }
      auto value=ctx.values.find(name);
      if(value!=ctx.values.end()){
-      if(!ctx.check_only)shay_runtime_write((value->second+"\n").c_str());
+      if(!ctx.check_only)shay_runtime_write((value_text(value->second)+"\n").c_str());
      }else{
       failure="unknown variable '"+name+"'";
       success=false;
