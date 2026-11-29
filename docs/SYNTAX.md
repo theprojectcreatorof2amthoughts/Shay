@@ -33,6 +33,19 @@ listset/>names, 1, "Grace Hopper"
 listremove/>names, 0
 ``` String escapes currently supported are `\\n`, `\\t`, `\\r`, `\\\\`, and `\\"`. Zeccurs files (`.shaz`) are variable-free.
 
+## String interpolation
+
+Quoted output strings support variable interpolation with \`+_name_+\`. The variable name must be a declared Shay variable; string and numeric values are inserted as text. Multiple placeholders can appear in one string.
+
+\`\`\`shay
+brew name = "Yamen"
+brew count = 3
+instxt/>"Hello, +_name_+!"
+logit/>"Processed +_count_+ records for +_name_+."
+\`\`\`
+
+Interpolation is evaluated when the output statement runs, in both \`shaii\` and compiled \`gshai\` programs. A missing variable produces an \`unknown interpolation variable\` runtime error. Text that does not form a valid \`+_identifier_+\` placeholder is kept literally.
+
 ## Log files
 
 Use `$logindxfl` to select the log extension and `$logindxnm` to select the filename. The selected extension is applied to the filename. If the filename already has an extension, Shay replaces it with the selected extension. At least one directive must be supplied before the first `logit/>`. If neither is present, Shay reports an error. When only one is supplied, the other setting keeps its default (`shay` for the filename or `.log` for the extension). Existing log files are appended to rather than overwritten.
