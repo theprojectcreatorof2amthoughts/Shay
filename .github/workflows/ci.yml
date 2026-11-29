@@ -25,6 +25,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: theprojectcreatorof2amthoughts/PyInit
+          path: pyinit
       - name: Configure Windows build
         run: cmake -S . -B build-windows -A x64
       - name: Build Windows compiler and interpreter targets
@@ -32,16 +36,41 @@ jobs:
       - name: Build and exercise the self-contained PyInit package
         shell: pwsh
         run: |
-          Copy-Item build-windows\Release\shentrypak.exe pytool\shentrypak.exe -Force
-          cmd /c pytool\build.bat
+          Copy-Item build-windows\Release\shentrypak.exe pyinit\shentrypak.exe -Force
+          cmd /c pyinit\build.bat
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:HOME = $env:USERPROFILE
-          $output = "Yamen" | & .\build-windows\Release\shaii.exe .\pytool\test.shay
+          $output = "Yamen" | & .\build-windows\Release\shaii.exe .\pyinit\test.shay
           if ($LASTEXITCODE -ne 0) { throw "shaii failed while running PyInit test" }
           $actual = ($output -join "`n").TrimEnd()
           $expected = @("PyInit: bundled CPython 3.13.7 x64", "Before Shay", "42", "Name: Hello Yamen", "Back in Shay", "43") -join "`n"
           if ($actual -ne $expected) { throw "Unexpected PyInit output: `n$actual" }
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compile and run PyInit from a native gshai executable
+        shell: pwsh
+        run: |
+          $env:CXX = "cl"
+          @'
+          $useentry pyinit
+          $initpy
+          shared = 40 + 2
+          print(shared)
+          name = input("Name: ")
+          print("Hello " + name)
+          $endpy
+          instxt/>"Back in Shay"
+          $initpy
+          print(shared + 1)
+          $endpy
+          '@ | Set-Content -Encoding ascii build-windows\pyinit-native.shay
+          & .\build-windows\Release\gshai.exe -o .\build-windows\pyinit-native.exe .\build-windows\pyinit-native.shay
+          if ($LASTEXITCODE -ne 0) { throw "gshai failed to compile the PyInit program" }
+          Remove-Item "$env:USERPROFILE\.shay\entries\pyinit.shpak" -Force
+          $nativeOutput = "Yamen" | & .\build-windows\pyinit-native.exe
+          if ($LASTEXITCODE -ne 0) { throw "native gshai executable failed while running PyInit" }
+          $nativeActual = ($nativeOutput -join "`n").TrimEnd()
+          $nativeExpected = @("42", "Name: Hello Yamen", "Back in Shay", "43") -join "`n"
+          if ($nativeActual -ne $nativeExpected) { throw "Unexpected native PyInit output: `n$nativeActual" }
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
