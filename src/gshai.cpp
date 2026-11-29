@@ -30,7 +30,6 @@
 namespace fs=std::filesystem;
 namespace {
 constexpr char StringMarker='\x01';
-constexpr char UndefinedMarker='\x02';
 struct Diagnostic{fs::path file;std::size_t line;std::string message;std::string source_line;std::size_t column=1;std::size_t length=1;bool warning=false;};
 struct BuildContext{
  std::unordered_set<std::string>loaded,active,variables;
@@ -770,7 +769,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
      else if(s.output_keyed)
       out<<" { auto m=shay_maps.find("<<cpp_string(name)<<"); if(m==shay_maps.end()) throw std::runtime_error("<<cpp_string("unknown map '"+name+"'")<<"); auto e=std::find_if(m->second.begin(),m->second.end(),[&](const auto&v){return v.first=="<<cpp_string(s.output_key)<<";}); if(e==m->second.end()) throw std::runtime_error("<<cpp_string("unknown map key '"+s.output_key+"'")<<"); shay_runtime_write((e->second + "<<cpp_string("\n")<<").c_str()); }\n";
      else
-      out<<" { auto m=shay_maps.find("<<cpp_string(name)<<"); auto set=shay_sets.find("<<cpp_string(name)<<"); auto list=shay_lists.find("<<cpp_string(name)<<"); if(m!=shay_maps.end()) { for(const auto& e:m->second) shay_runtime_write((e.first + "<<cpp_string(" = ")<<" + e.second + "<<cpp_string("\n")<<").c_str()); } else if(set!=shay_sets.end()) { for(const auto& v:set->second) shay_runtime_write((v + "<<cpp_string("\n")<<").c_str()); } else if(list!=shay_lists.end()) { for(const auto& v:list->second) shay_runtime_write((v + "<<cpp_string("\n")<<").c_str()); } else { auto v=values.find("<<cpp_string(name)<<"); if(v==values.end()) throw std::runtime_error("<<cpp_string("unknown variable '"+name+"'")<<"); shay_runtime_write((v->second + "<<cpp_string("\n")<<").c_str()); } }\n";
+      out<<" { auto m=shay_maps.find("<<cpp_string(name)<<"); auto set=shay_sets.find("<<cpp_string(name)<<"); auto list=shay_lists.find("<<cpp_string(name)<<"); if(m!=shay_maps.end()) { for(const auto& e:m->second) shay_runtime_write((e.first + "<<cpp_string(" = ")<<" + e.second + "<<cpp_string("\n")<<").c_str()); } else if(set!=shay_sets.end()) { for(const auto& v:set->second) shay_runtime_write((v + "<<cpp_string("\n")<<").c_str()); } else if(list!=shay_lists.end()) { for(const auto& v:list->second) shay_runtime_write((v + "<<cpp_string("\n")<<").c_str()); } else { auto v=values.find("<<cpp_string(name)<<"); if(v==values.end()) throw std::runtime_error("<<cpp_string("unknown variable '"+name+"'")<<"); shay_runtime_write(((v->second.size()>0&&v->second[0]==2?std::string("<<cpp_string("undef")<<"):v->second) + "<<cpp_string("\n")<<").c_str()); } }\n";
     }
     break;
    case shay::StatementKind::OutputCall:{
