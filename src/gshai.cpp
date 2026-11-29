@@ -42,6 +42,7 @@ struct BuildContext{
  std::vector<shay::Statement>statements;
  std::vector<std::pair<std::string,std::string>>pyinit_resources;
  bool has_python_blocks=false;
+ bool pyinit_preprocessing_failed=false;
  fs::path pyinit_first_file;
  std::size_t pyinit_first_line=1;
  std::string log_file_name="shay";
@@ -341,7 +342,7 @@ bool prepare_python_blocks(const std::string&source,std::string&prepared,const f
   output<<"pyblock/> \""<<pyinit_hex_encode(code)<<"\"\n";
   for(std::size_t i=0;i<consumed.size();++i)output<<'\n';
  }
- prepared=output.str();return valid;
+ prepared=output.str();if(!valid)ctx.pyinit_preprocessing_failed=true;return valid;
 }
 class ExpressionEmitter{
  std::string source;std::size_t at=0;
@@ -934,7 +935,7 @@ int main(int argc,char**argv){
  }
  BuildContext context;
  for(const auto&input:inputs)load_file(input,context);
- if(context.has_python_blocks){
+ if(context.has_python_blocks&&!context.pyinit_preprocessing_failed){
   const std::unordered_set<std::string>required={"python.exe","pyhost.py","python313.dll","python313.zip","python313._pth"};
   std::unordered_set<std::string>available;
   for(const auto&resource:context.pyinit_resources)available.insert(resource.first);
