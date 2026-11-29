@@ -399,7 +399,7 @@ Program Parser::parse(){
    if(valid&&!statement.type_annotation.empty()){
     if(statement.list_value||statement.map_value||statement.set_value){error(program.errors,"scalar type annotations cannot be applied to list, map, or set literals");valid=false;}
     else{
-     const std::string actual=!statement.value.empty()&&statement.value.front()==static_cast<char>(1)?"string":(statement.value=="true"||statement.value=="false"?"boolean":"number");
+     const std::string actual=!statement.value.empty()&&statement.value.front()==static_cast<char>(1)?"string":(!statement.value.empty()&&statement.value.front()==static_cast<char>(2)?"undefined":(statement.value=="true"||statement.value=="false"?"boolean":"number"));
      if(actual!=statement.type_annotation){error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+actual);valid=false;}
     }
    }
