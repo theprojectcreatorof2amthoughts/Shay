@@ -41,3 +41,5 @@ add_test(NAME shay_entry_package_suite
                  $<TARGET_FILE:shaii> $<TARGET_FILE:gshai> $<TARGET_FILE:shentrypak>)
 set_tests_properties(shay_entry_package_suite PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+install(FILES src/pyinit_runtime.hpp DESTINATION share/shay/include)
