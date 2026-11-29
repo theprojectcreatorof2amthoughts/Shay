@@ -153,7 +153,7 @@ if "$GSHAI" -ob "$TMP/pyinit-invalid.sho" "$TMP/pyinit-missing-entry.shay" 2>"$T
     echo 'expected gshai to reject Python blocks without $useentry pyinit' >&2
     exit 1
 fi
-grep -F "'$initpy' requires '$useentry pyinit' before the block" "$TMP/pyinit-invalid-diagnostics" >/dev/null
+grep -F "'\$initpy' requires '\$useentry pyinit' before the block" "$TMP/pyinit-invalid-diagnostics" >/dev/null
 HOME="$TMP/home" "$GSHAI" -ob "$TMP/pyinit.sho" "$TMP/pyinit-check.shay"
 test -s "$TMP/pyinit.sho"
 # Linking must not need the original .shpak: its runtime resources live in the .sho.
@@ -164,4 +164,4 @@ if [ -f "$TMP/pyinit-app.exe" ]; then
 else
     test -s "$TMP/pyinit-app"
 fi
-printf '%s\\n' 'PASS: gshai compiles persistent Python blocks and links their embedded PyInit resources into a native executable'
+printf '%s\n' 'PASS: gshai compiles persistent Python blocks and links their embedded PyInit resources into a native executable'
