@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           $env:CXX = "cl"
-          @'
+          $nativeSource = @'
           $useentry pyinit
           $initpy
           shared = 40 + 2
@@ -62,7 +62,9 @@ jobs:
           $initpy
           print(shared + 1)
           $endpy
-          '@ | Set-Content -Encoding ascii build-windows\pyinit-native.shay
+          '@
+          $nativeSource | Set-Content -Encoding ascii build-windows\pyinit-native.shay
+          $env:HOME = $env:USERPROFILE
           & .\build-windows\Release\gshai.exe -o .\build-windows\pyinit-native.exe .\build-windows\pyinit-native.shay
           if ($LASTEXITCODE -ne 0) { throw "gshai failed to compile the PyInit program" }
           Remove-Item "$env:USERPROFILE\.shay\entries\pyinit.shpak" -Force
