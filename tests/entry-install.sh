@@ -122,6 +122,13 @@ printf '%s\n' 'PASS: entry package compilation is separated from gshai'
 # Resource-bearing SHPAK v2 packages round-trip through the entry loader.
 mkdir -p "$TMP/pyinit-resources/sub"
 printf '%s' 'embedded-runtime-data' > "$TMP/pyinit-resources/sub/data.bin"
+# Small stand-ins are sufficient for the compiler/linker packaging test;
+# the runtime is not launched by this test.
+printf '%s' 'fake-python-runtime' > "$TMP/pyinit-resources/python.exe"
+printf '%s' 'fake-python-dll' > "$TMP/pyinit-resources/python313.dll"
+printf '%s' 'fake-python-stdlib' > "$TMP/pyinit-resources/python313.zip"
+printf '%s\n' 'python313.zip' '.' > "$TMP/pyinit-resources/python313._pth"
+printf '%s\n' '# fake PyInit host' > "$TMP/pyinit-resources/pyhost.py"
 cat > "$TMP/pyinit-source.shay" <<'EOF'
 #% PyInit package metadata; runtime files are embedded separately.
 EOF
@@ -137,4 +144,12 @@ print(shared_value + 1)
 $endpy
 EOF
 HOME="$TMP/home" "$SHAII" --check "$TMP/pyinit-check.shay"
-printf '%s\\n' 'PASS: shentrypak embeds resource directories and shaii parses multiple persistent Python blocks in --check mode'
+HOME="$TMP/home" "$GSHAI" -ob "$TMP/pyinit.sho" "$TMP/pyinit-check.shay"
+test -s "$TMP/pyinit.sho"
+HOME="$TMP/home" "$GSHAI" -o "$TMP/pyinit-app" "$TMP/pyinit.sho"
+if [ -f "$TMP/pyinit-app.exe" ]; then
+    test -s "$TMP/pyinit-app.exe"
+else
+    test -s "$TMP/pyinit-app"
+fi
+printf '%s\\n' 'PASS: gshai compiles persistent Python blocks and links their embedded PyInit resources into a native executable'
