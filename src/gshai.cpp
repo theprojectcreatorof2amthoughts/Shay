@@ -184,6 +184,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
   }
  }
 }
+bool prepare_python_blocks(const std::string&source,std::string&prepared,const fs::path&file,BuildContext&ctx);
 void load_file(const fs::path&input,BuildContext&ctx){
  std::error_code ec;const fs::path canonical=fs::weakly_canonical(input,ec);const std::string key=(ec?input:canonical).string();
  if(ctx.active.count(key)){diagnose(ctx,input,1,"circular import detected");return;}if(ctx.loaded.count(key))return;
