@@ -35,6 +35,20 @@ out=$("$TMP/string-interpolation-app") || fail "run compiled string interpolatio
 pass "string interpolation expands repeated string and numeric variables in interpreter and native output"
 
 
+cat > "$TMP/undef-value.shay" <<'EOF'
+brew missing = undef
+brew literal = "undef"
+insval/>missing
+instxt/>"Value: +_missing_+; literal: +_literal_+"
+EOF
+expected=$(printf 'undef\\nValue: undef; literal: undef')
+out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter undef value"
+[ "$out" = "$expected" ] || fail "interpreter undef value output"
+"$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile undef value"
+out=$("$TMP/undef-value-app") || fail "run compiled undef value"
+[ "$out" = "$expected" ] || fail "compiled undef value output"
+pass "undef is a distinct value in interpreter and compiled programs"
+
 cat > "$TMP/useentry-valid.shay" <<'EOF'
 $useentry reginit
 $useentry advsynt
