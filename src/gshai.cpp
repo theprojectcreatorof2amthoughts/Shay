@@ -40,6 +40,10 @@ struct BuildContext{
  std::vector<Diagnostic>diagnostics;
  std::unordered_map<std::string,std::vector<std::string>>source_lines;
  std::vector<shay::Statement>statements;
+ std::vector<std::pair<std::string,std::string>>pyinit_resources;
+ bool has_python_blocks=false;
+ fs::path pyinit_first_file;
+ std::size_t pyinit_first_line=1;
  std::string log_file_name="shay";
  std::string log_file_extension=".log";
  bool log_file_name_set=false;
@@ -188,24 +192,28 @@ void load_file(const fs::path&input,BuildContext&ctx){
  if(extension!=".shay"&&extension!=".shaz"&&extension!=".shaii"&&extension!=".shui"&&extension!=".shaye"&&extension!=".shpak"){diagnose(ctx,input,1,"unsupported file extension (expected .shay, .shaz, .shaii, .shui, or .shpak)");return;}
  std::string raw_source;
  if(file_extension==".shaye"||file_extension==".shpak"){
-  if(!shay::read_shaye(input,raw_source)){diagnose(ctx,input,1,"invalid binary entry package (bad magic, version, or bytecode)");return;}
+  shay::ShayeRecords records;
+  if(!shay::read_shaye_records(input,records)){diagnose(ctx,input,1,"invalid binary entry package (bad magic, version, or bytecode)");return;}
+  raw_source=std::move(records.source);
+  if(file_extension==".shpak"&&input.stem()=="pyinit")ctx.pyinit_resources=std::move(records.resources);
  }else{
   std::ifstream stream(input,std::ios::binary);if(!stream){diagnose(ctx,input,1,"cannot open source file");return;}
   raw_source.assign(std::istreambuf_iterator<char>(stream),std::istreambuf_iterator<char>());
  }
  std::string source=raw_source;
  shay::discover_shaye_entries(input);
+ {
+  std::istringstream lines(raw_source);std::string text;
+  auto&stored=ctx.source_lines[input.string()];
+  while(std::getline(lines,text))stored.push_back(text);
+ }
+ if(!prepare_python_blocks(raw_source,source,input,ctx))return;
  if(extension==".shui"){
   std::vector<shay::ui::language::SourceDiagnostic> ui_diagnostics;
   if(!shay::ui::language::prepare_shui_source(input,raw_source,source,ui_diagnostics)){
    for(const auto&item:ui_diagnostics)diagnose(ctx,input,item.line,item.message);
    return;
   }
- }
- {
-  std::istringstream lines(source);std::string text;
-  auto&stored=ctx.source_lines[input.string()];
-  while(std::getline(lines,text))stored.push_back(text);
  }
  shay::Lexer lexer(source);const auto tokens=lexer.scan();shay::Parser parser(tokens);const shay::Program program=parser.parse();
  for(const auto&e:lexer.errors())diagnose(ctx,input,e.line,e.message,false,e.column);
@@ -300,6 +308,40 @@ std::string object_entry_symbol(const fs::path&object){
 }
 std::string cpp_string(const std::string&value){
  std::ostringstream out;out<<'"';for(unsigned char c:value){switch(c){case '\\':out<<"\\\\";break;case '"':out<<"\\\"";break;case '\n':out<<"\\n";break;case '\r':out<<"\\r";break;case '\t':out<<"\\t";break;default:if(c<32||c>=127){const char octal[]="01234567";out<<"\\"<<octal[(c>>6)&7]<<octal[(c>>3)&7]<<octal[c&7];}else out<<static_cast<char>(c);}}out<<'"';return out.str();
+}
+std::string pyinit_hex_encode(const std::string&value){
+ static constexpr char digits[]="0123456789abcdef";
+ std::string encoded;encoded.reserve(value.size()*2);
+ for(unsigned char byte:value){encoded.push_back(digits[byte>>4]);encoded.push_back(digits[byte&0x0f]);}
+ return encoded;
+}
+bool prepare_python_blocks(const std::string&source,std::string&prepared,const fs::path&file,BuildContext&ctx){
+ std::istringstream input(source);std::ostringstream output;std::string line;std::size_t line_number=0;
+ bool pyinit_enabled=false,valid=true;
+ while(std::getline(input,line)){
+  ++line_number;std::string current=line;
+  const auto first=current.find_first_not_of(" \t\r");
+  if(first==std::string::npos)current.clear();
+  else{const auto last=current.find_last_not_of(" \t\r");current=current.substr(first,last-first+1);}
+  if(current=="$useentry pyinit"){pyinit_enabled=true;output<<line<<'\n';continue;}
+  if(current!="$initpy"){output<<line<<'\n';continue;}
+  if(!pyinit_enabled){diagnose(ctx,file,line_number,"'$initpy' requires '$useentry pyinit' before the block");valid=false;output<<line<<'\n';continue;}
+  if(!ctx.has_python_blocks){ctx.pyinit_first_file=file;ctx.pyinit_first_line=line_number;}
+  ctx.has_python_blocks=true;
+  std::string code;std::vector<std::string>consumed;bool closed=false;
+  while(std::getline(input,line)){
+   ++line_number;consumed.push_back(line);std::string ending=line;
+   const auto begin=ending.find_first_not_of(" \t\r");
+   if(begin==std::string::npos)ending.clear();
+   else{const auto end=ending.find_last_not_of(" \t\r");ending=ending.substr(begin,end-begin+1);}
+   if(ending=="$endpy"){closed=true;break;}
+   code+=line;code.push_back('\n');
+  }
+  if(!closed){diagnose(ctx,file,line_number,"expected '$endpy' to close the Python block");valid=false;break;}
+  output<<"pyblock/> \""<<pyinit_hex_encode(code)<<"\"\n";
+  for(std::size_t i=0;i<consumed.size();++i)output<<'\n';
+ }
+ prepared=output.str();return valid;
 }
 class ExpressionEmitter{
  std::string source;std::size_t at=0;
@@ -528,8 +570,9 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
 bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,const std::string&entry_symbol,
                        bool ui_runtime=false,const std::string&ui_token="",
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
-                       const std::string&ui_page=""){
+                       const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
+ if(ctx.has_python_blocks)out<<"#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"#include <algorithm>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n"
        "struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -553,6 +596,22 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
        "static void shay_runtime_write(const char* text) { if(text){if(shay_ui_capture)shay_ui_capture->append(text);else{std::fputs(text,stdout);std::fflush(stdout);}} }\n";
+ if(ctx.has_python_blocks){
+  out<<"static const std::vector<std::pair<std::string,std::string>> shay_pyinit_resources = {\n";
+  for(const auto&resource:ctx.pyinit_resources)out<<" {"<<cpp_string(resource.first)<<","<<cpp_string(pyinit_hex_encode(resource.second))<<"},\n";
+  out<<"};\n"
+       "static bool shay_pyinit_decode_hex(const std::string&value,std::string&decoded){if(value.size()%2)return false;auto digit=[](char c)->int{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;return -1;};decoded.clear();decoded.reserve(value.size()/2);for(std::size_t i=0;i<value.size();i+=2){int hi=digit(value[i]),lo=digit(value[i+1]);if(hi<0||lo<0)return false;decoded.push_back(static_cast<char>((hi<<4)|lo));}return true;}\n"
+       "static std::filesystem::path shay_pyinit_runtime_directory;\n"
+       "static bool shay_pyinit_extract_runtime(){if(!shay_pyinit_runtime_directory.empty())return true;std::error_code ec;auto root=std::filesystem::temp_directory_path(ec);if(ec)return false;root/=std::string(\"shay-pyinit-\")+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());std::filesystem::create_directories(root,ec);if(ec)return false;for(const auto&resource:shay_pyinit_resources){std::string bytes;if(!shay_pyinit_decode_hex(resource.second,bytes)){std::filesystem::remove_all(root,ec);return false;}auto destination=(root/std::filesystem::path(resource.first)).lexically_normal();std::filesystem::create_directories(destination.parent_path(),ec);if(ec){std::filesystem::remove_all(root,ec);return false;}std::ofstream file(destination,std::ios::binary|std::ios::trunc);if(!file){std::filesystem::remove_all(root,ec);return false;}file.write(bytes.data(),static_cast<std::streamsize>(bytes.size()));if(!file){std::filesystem::remove_all(root,ec);return false;}\n"
+#ifndef _WIN32
+       "if(resource.first==\"python.exe\"){std::filesystem::permissions(destination,std::filesystem::perms::owner_read|std::filesystem::perms::owner_write|std::filesystem::perms::owner_exec,std::filesystem::perm_options::replace,ec);if(ec){std::filesystem::remove_all(root,ec);return false;}}\n"
+#endif
+       "}shay_pyinit_runtime_directory=root;return true;}\n"
+       "struct ShayPyInitCleanup{~ShayPyInitCleanup(){if(!shay_pyinit_runtime_directory.empty()){std::error_code ec;std::filesystem::remove_all(shay_pyinit_runtime_directory,ec);}}};\n"
+       "static ShayPyInitCleanup shay_pyinit_cleanup;\n"
+       "static shay::PythonSession shay_python_session;\n"
+       "static void shay_execute_python(const std::string&encoded){std::string code;if(!shay_pyinit_decode_hex(encoded,code))throw std::runtime_error(\"Python: invalid encoded Python block\");if(!shay_pyinit_extract_runtime())throw std::runtime_error(\"Python: cannot extract embedded PyInit runtime\");std::string error;if(!shay_python_session.start(shay_pyinit_runtime_directory,error))throw std::runtime_error(\"Python: \"+error);if(!shay_python_session.execute(code,error,[](const std::string&prompt){if(!prompt.empty())shay_runtime_write(prompt.c_str());std::string entered;std::getline(std::cin,entered);return entered;},[](const std::string&output){if(!output.empty())shay_runtime_write(output.c_str());}))throw std::runtime_error(\"Python: \"+(error.empty()?std::string(\"Python block failed\"):error));}\n";
+ }
  out<<"static std::string shay_log_name = "<<cpp_string(ctx.log_file_name)<<";\n"
     "static std::string shay_log_extension = "<<cpp_string(ctx.log_file_extension)<<";\n"
     "static std::string shay_log_path(){std::string path=shay_log_name;auto slash=path.find_last_of(\"/\\\\\");auto dot=path.find_last_of('.');if(dot!=std::string::npos&&(slash==std::string::npos||dot>slash))path.erase(dot);return path+shay_log_extension;}\n"
@@ -659,6 +718,8 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     out<<"{ std::error_code ec; std::filesystem::create_directories("<<cpp_string(s.path)<<",ec); if(ec) throw ShayError("<<cpp_string("io")<<", "<<cpp_string("cannot create directory '"+s.path+"'")<<", "<<s.line<<"); shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<"); }\n";break;
    case shay::StatementKind::DirectoryExists:
     out<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
+   case shay::StatementKind::PythonBlock:
+    out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::ProcessRun:{
     out<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
     for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
@@ -873,6 +934,18 @@ int main(int argc,char**argv){
  }
  BuildContext context;
  for(const auto&input:inputs)load_file(input,context);
+ if(context.has_python_blocks){
+  const std::unordered_set<std::string>required={"python.exe","pyhost.py","python313.dll","python313.zip","python313._pth"};
+  std::unordered_set<std::string>available;
+  for(const auto&resource:context.pyinit_resources)available.insert(resource.first);
+  std::vector<std::string>missing;
+  for(const auto&name:required)if(!available.count(name))missing.push_back(name);
+  if(!missing.empty()){
+   std::string message="PyInit runtime package is missing required resource(s): ";
+   for(std::size_t i=0;i<missing.size();++i){if(i)message+=", ";message+=missing[i];}
+   diagnose(context,context.pyinit_first_file,context.pyinit_first_line,message);
+  }
+ }
  for(const auto&entry:context.pending_function_validation){
   const auto&file=entry.first;const auto&s=entry.second;
   std::unordered_set<std::string> parameters(s.parameters.begin(),s.parameters.end());
@@ -951,8 +1024,24 @@ int main(int argc,char**argv){
    }
   }
  }
+ fs::path pyinit_runtime_header;
+ if(context.has_python_blocks){
+  std::error_code header_ec;const fs::path executable=fs::absolute(fs::path(argv[0]),header_ec);
+  std::vector<fs::path>candidates;
+  if(!header_ec){
+   const auto parent=executable.parent_path();
+   candidates.push_back(parent.parent_path()/"src"/"pyinit_runtime.hpp");
+   candidates.push_back(parent.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
+   candidates.push_back(parent/".."/"src"/"pyinit_runtime.hpp");
+  }
+  std::error_code cwd_ec;const auto cwd=fs::current_path(cwd_ec);
+  if(!cwd_ec)candidates.push_back(cwd/"src"/"pyinit_runtime.hpp");
+  for(const auto&candidate:candidates)if(fs::is_regular_file(candidate,header_ec)&&!header_ec){pyinit_runtime_header=fs::absolute(candidate,header_ec);break;}
+  if(pyinit_runtime_header.empty())diagnose(context,context.pyinit_first_file,context.pyinit_first_line,"cannot locate pyinit_runtime.hpp; install the Shay runtime headers and retry");
+ }
+ if(!context.diagnostics.empty()){print_diagnostics(context);return 1;}
  const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();const fs::path temp=fs::temp_directory_path()/("shay-build-"+std::to_string(stamp)+".cpp");
- if(!write_translation(context,temp,!object_mode,object_mode?object_entry_symbol(output):"shay_program_entry",has_shui,ui_runtime_token,ui_event_bindings,ui_browser_page)){std::cerr<<"gshai: cannot write temporary translation unit\n";return 1;}
+ if(!write_translation(context,temp,!object_mode,object_mode?object_entry_symbol(output):"shay_program_entry",has_shui,ui_runtime_token,ui_event_bindings,ui_browser_page,pyinit_runtime_header)){std::cerr<<"gshai: cannot write temporary translation unit\n";return 1;}
  const char*configured=std::getenv("CXX");const std::string cxx=configured&&*configured?configured:"c++";
  int status=0;
 #ifdef _WIN32
