@@ -200,18 +200,18 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     break;
    }
    case shay::StatementKind::OutputText:
-    case shay::StatementKind::LogText:
-    case shay::StatementKind::OutputTextExit:{
-     std::string rendered,failure;
-     if(!interpolate_string(s.value,ctx,ctx.numbers,rendered,failure)){diagnose(ctx,input,s.line,failure);break;}
-     if(s.kind==shay::StatementKind::LogText){
-      if(!log_configuration_ready(ctx))diagnose(ctx,input,s.line,"'logit/>' requires both '$logindxfl' and '$logindxnm' to be declared before use");
-      else if(!ctx.check_only&&!append_log(ctx,rendered))diagnose(ctx,input,s.line,"cannot write log file '"+configured_log_path(ctx).string()+"'");
-     }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
-     if(s.kind==shay::StatementKind::OutputTextExit)ctx.exit_requested=true;
-     break;
-    }
-    case shay::StatementKind::OutputValue:{
+   case shay::StatementKind::LogText:
+   case shay::StatementKind::OutputTextExit:{
+    std::string rendered;
+    if(!interpolate_string(s.value,ctx,scope,rendered,failure)){success=false;break;}
+    if(s.kind==shay::StatementKind::LogText){
+     if(!log_configuration_ready(ctx)){failure="'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use";success=false;}
+     else if(!ctx.check_only&&!append_log(ctx,rendered)){failure="cannot write log file '"+configured_log_path(ctx).string()+"'";success=false;}
+    }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
+    if(s.kind==shay::StatementKind::OutputTextExit){ctx.exit_requested=true;failure="program terminated by instxtexit";return false;}
+    break;
+   }
+   case shay::StatementKind::OutputValue:{
     for(const auto&name:s.output_names){
      auto map=ctx.maps.find(name);
      if(map!=ctx.maps.end()){
@@ -622,18 +622,18 @@ void execute_file(const fs::path&input,Context&ctx){
     diagnose(ctx,input,s.line,"'forw' is only valid inside a function");
     break;
    case shay::StatementKind::OutputText:
-    case shay::StatementKind::LogText:
-    case shay::StatementKind::OutputTextExit:{
-     std::string rendered,failure;
-     if(!interpolate_string(s.value,ctx,ctx.numbers,rendered,failure)){diagnose(ctx,input,s.line,failure);break;}
-     if(s.kind==shay::StatementKind::LogText){
-      if(!log_configuration_ready(ctx))diagnose(ctx,input,s.line,"'logit/>' requires both '$logindxfl' and '$logindxnm' to be declared before use");
-      else if(!ctx.check_only&&!append_log(ctx,rendered))diagnose(ctx,input,s.line,"cannot write log file '"+configured_log_path(ctx).string()+"'");
-     }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
-     if(s.kind==shay::StatementKind::OutputTextExit)ctx.exit_requested=true;
-     break;
-    }
-    case shay::StatementKind::OutputValue:{
+   case shay::StatementKind::LogText:
+   case shay::StatementKind::OutputTextExit:{
+    std::string rendered,failure;
+    if(!interpolate_string(s.value,ctx,ctx.numbers,rendered,failure)){diagnose(ctx,input,s.line,failure);break;}
+    if(s.kind==shay::StatementKind::LogText){
+     if(!log_configuration_ready(ctx))diagnose(ctx,input,s.line,"'logit/>' requires both '$logindxfl' and '$logindxnm' to be declared before use");
+     else if(!ctx.check_only&&!append_log(ctx,rendered))diagnose(ctx,input,s.line,"cannot write log file '"+configured_log_path(ctx).string()+"'");
+    }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
+    if(s.kind==shay::StatementKind::OutputTextExit)ctx.exit_requested=true;
+    break;
+   }
+   case shay::StatementKind::OutputValue:{
     for(const auto&name:s.output_names){
      auto map=ctx.maps.find(name);
      if(map!=ctx.maps.end()){
