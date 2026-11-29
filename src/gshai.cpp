@@ -969,6 +969,41 @@ int main(int argc,char**argv){
  for(const auto&s:context.statements)
   if((s.kind==shay::StatementKind::LogFileExtension||s.kind==shay::StatementKind::LogFileName)&&s.dynamic_value&&!context.variables.count(s.name))
    diagnose(context,inputs.front(),s.line,"log configuration references unknown variable '"+s.name+"'");
+ fs::path pyinit_runtime_header;
+ if(context.has_python_blocks){
+  std::error_code header_ec;const fs::path executable=fs::absolute(fs::path(argv[0]),header_ec);
+  std::vector<fs::path>candidates;
+  if(!header_ec){
+   const auto parent=executable.parent_path();
+   candidates.push_back(parent.parent_path()/"src"/"pyinit_runtime.hpp");
+   candidates.push_back(parent.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
+   candidates.push_back(parent/".."/"src"/"pyinit_runtime.hpp");
+  }
+  if(const char*path_environment=std::getenv("PATH")){
+   const std::string paths(path_environment);
+#ifdef _WIN32
+   constexpr char path_separator=';';
+#else
+   constexpr char path_separator=':';
+#endif
+   std::size_t begin=0;
+   while(begin<=paths.size()){
+    const auto end=paths.find(path_separator,begin);
+    const fs::path directory=paths.substr(begin,end==std::string::npos?std::string::npos:end-begin);
+    if(!directory.empty()){
+     candidates.push_back(directory.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
+     candidates.push_back(directory.parent_path()/"src"/"pyinit_runtime.hpp");
+    }
+    if(end==std::string::npos)break;
+    begin=end+1;
+   }
+  }
+  std::error_code cwd_ec;const auto cwd=fs::current_path(cwd_ec);
+  if(!cwd_ec)candidates.push_back(cwd/"src"/"pyinit_runtime.hpp");
+  for(const auto&candidate:candidates)if(fs::is_regular_file(candidate,header_ec)&&!header_ec){pyinit_runtime_header=fs::absolute(candidate,header_ec);break;}
+  if(pyinit_runtime_header.empty())diagnose(context,context.pyinit_first_file,context.pyinit_first_line,"cannot locate pyinit_runtime.hpp; install the Shay runtime headers and retry");
+ }
+
  if(warn_all||warn_extra)warn_about_unused_variables(context);
  if(!context.diagnostics.empty()){
   print_diagnostics(context);
@@ -1038,41 +1073,6 @@ int main(int argc,char**argv){
    }
   }
  }
- fs::path pyinit_runtime_header;
- if(context.has_python_blocks){
-  std::error_code header_ec;const fs::path executable=fs::absolute(fs::path(argv[0]),header_ec);
-  std::vector<fs::path>candidates;
-  if(!header_ec){
-   const auto parent=executable.parent_path();
-   candidates.push_back(parent.parent_path()/"src"/"pyinit_runtime.hpp");
-   candidates.push_back(parent.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
-   candidates.push_back(parent/".."/"src"/"pyinit_runtime.hpp");
-  }
-  if(const char*path_environment=std::getenv("PATH")){
-   const std::string paths(path_environment);
-#ifdef _WIN32
-   constexpr char path_separator=';';
-#else
-   constexpr char path_separator=':';
-#endif
-   std::size_t begin=0;
-   while(begin<=paths.size()){
-    const auto end=paths.find(path_separator,begin);
-    const fs::path directory=paths.substr(begin,end==std::string::npos?std::string::npos:end-begin);
-    if(!directory.empty()){
-     candidates.push_back(directory.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
-     candidates.push_back(directory.parent_path()/"src"/"pyinit_runtime.hpp");
-    }
-    if(end==std::string::npos)break;
-    begin=end+1;
-   }
-  }
-  std::error_code cwd_ec;const auto cwd=fs::current_path(cwd_ec);
-  if(!cwd_ec)candidates.push_back(cwd/"src"/"pyinit_runtime.hpp");
-  for(const auto&candidate:candidates)if(fs::is_regular_file(candidate,header_ec)&&!header_ec){pyinit_runtime_header=fs::absolute(candidate,header_ec);break;}
-  if(pyinit_runtime_header.empty())diagnose(context,context.pyinit_first_file,context.pyinit_first_line,"cannot locate pyinit_runtime.hpp; install the Shay runtime headers and retry");
- }
- if(!context.diagnostics.empty()){print_diagnostics(context);return 1;}
  const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();const fs::path temp=fs::temp_directory_path()/("shay-build-"+std::to_string(stamp)+".cpp");
  if(!write_translation(context,temp,!object_mode,object_mode?object_entry_symbol(output):"shay_program_entry",has_shui,ui_runtime_token,ui_event_bindings,ui_browser_page,pyinit_runtime_header)){std::cerr<<"gshai: cannot write temporary translation unit\n";return 1;}
  const char*configured=std::getenv("CXX");const std::string cxx=configured&&*configured?configured:"c++";
