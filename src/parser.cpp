@@ -392,6 +392,7 @@ Program Parser::parse(){
     if(valid)valid=consume(TokenKind::Symbol,"]",program.errors,"expected ']' to close list literal");
    }else if(valid){
     if(match(TokenKind::String))statement.value=std::string(1,static_cast<char>(1))+previous().text;
+    else if(match(TokenKind::Identifier,"undef"))statement.value=std::string(1,static_cast<char>(2));
     else if(match(TokenKind::Number)||match(TokenKind::Identifier,"true")||match(TokenKind::Identifier,"false"))statement.value=previous().text;
     else if(match(TokenKind::Symbol,"-")){if(match(TokenKind::Number))statement.value="-"+previous().text;else{error(program.errors,"expected digits after unary '-'");valid=false;}}
     else{error(program.errors,"expected a string, number, or boolean literal");valid=false;}
@@ -399,7 +400,7 @@ Program Parser::parse(){
    if(valid&&!statement.type_annotation.empty()){
     if(statement.list_value||statement.map_value||statement.set_value){error(program.errors,"scalar type annotations cannot be applied to list, map, or set literals");valid=false;}
     else{
-     const std::string actual=!statement.value.empty()&&statement.value.front()==static_cast<char>(1)?"string":(statement.value=="true"||statement.value=="false"?"boolean":"number");
+     const std::string actual=!statement.value.empty()&&statement.value.front()==static_cast<char>(1)?"string":(!statement.value.empty()&&statement.value.front()==static_cast<char>(2)?"undefined":(statement.value=="true"||statement.value=="false"?"boolean":"number"));
      if(actual!=statement.type_annotation){error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+actual);valid=false;}
     }
    }

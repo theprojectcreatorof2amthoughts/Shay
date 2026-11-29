@@ -19,6 +19,36 @@ pass "shaii interpreter version"
 "$GSHAI" --version | grep -q 'gshai' || fail "compiler version"
 pass "gshai compiler version"
 
+cat > "$TMP/string-interpolation.shay" <<'EOF'
+brew name = "Yamen"
+brew count = 3
+instxt/>"Hello, +_name_+!"
+instxt/>"Count: +_count_+; again: +_name_+."
+instxt/>"Literal plus: + and literal underscore: _"
+EOF
+expected=$(printf 'Hello, Yamen!\nCount: 3; again: Yamen.\nLiteral plus: + and literal underscore: _')
+out=$("$SHAII" "$TMP/string-interpolation.shay") || fail "interpreter string interpolation"
+[ "$out" = "$expected" ] || fail "interpreter string interpolation output"
+"$GSHAI" -o "$TMP/string-interpolation-app" "$TMP/string-interpolation.shay" || fail "compile string interpolation"
+out=$("$TMP/string-interpolation-app") || fail "run compiled string interpolation"
+[ "$out" = "$expected" ] || fail "compiled string interpolation output"
+pass "string interpolation expands repeated string and numeric variables in interpreter and native output"
+
+
+cat > "$TMP/undef-value.shay" <<'EOF'
+brew missing = undef
+brew literal = "undef"
+insval/>missing
+instxt/>"Value: +_missing_+; literal: +_literal_+"
+EOF
+expected=$(printf 'undef\nValue: undef; literal: undef')
+out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter undef value"
+[ "$out" = "$expected" ] || fail "interpreter undef value output"
+"$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile undef value"
+out=$("$TMP/undef-value-app") || fail "run compiled undef value"
+[ "$out" = "$expected" ] || fail "compiled undef value output"
+pass "undef is a distinct value in interpreter and compiled programs"
+
 cat > "$TMP/useentry-valid.shay" <<'EOF'
 $useentry reginit
 $useentry advsynt

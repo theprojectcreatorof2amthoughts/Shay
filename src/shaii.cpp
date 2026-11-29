@@ -31,6 +31,8 @@
 namespace fs=std::filesystem;
 namespace {
 constexpr char StringMarker='\x01';
+constexpr char UndefinedMarker='\x02';
+std::string value_text(const std::string&value){return !value.empty()&&value.front()==UndefinedMarker?"undef":value;}
 struct Diagnostic{fs::path file;std::size_t line;std::string message;};
 struct Context{
  std::unordered_map<std::string,std::string> values;
@@ -64,6 +66,27 @@ struct Context{
  }
 };
 using NumberScope=std::unordered_map<std::string,double>;
+bool interpolate_string(const std::string&source,const Context&ctx,const NumberScope&scope,std::string&result,std::string&failure){
+ result.clear();
+ for(std::size_t i=0;i<source.size();){
+  if(i+1<source.size()&&source[i]=='+'&&source[i+1]=='_'){
+   const auto end=source.find("_+",i+2);
+   if(end!=std::string::npos){
+    const std::string name=source.substr(i+2,end-(i+2));
+    const bool valid=!name.empty()&&((name[0]>='A'&&name[0]<='Z')||(name[0]>='a'&&name[0]<='z')||name[0]=='_')&&
+     std::all_of(name.begin()+1,name.end(),[](unsigned char c){return (c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';});
+    if(valid){
+     auto number=scope.find(name);
+     if(number!=scope.end()){std::ostringstream value;value<<std::setprecision(15)<<number->second;result+=value.str();}
+     else{auto value=ctx.values.find(name);if(value==ctx.values.end()){failure="unknown interpolation variable '"+name+"'";return false;}result+=value_text(value->second);}
+     i=end+2;continue;
+    }
+   }
+  }
+  result.push_back(source[i++]);
+ }
+ return true;
+}
 int run_process(const std::string&program,const std::vector<std::string>&arguments){
  std::vector<std::string> storage;storage.reserve(arguments.size()+1);storage.push_back(program);
  storage.insert(storage.end(),arguments.begin(),arguments.end());
@@ -179,17 +202,17 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     break;
    }
    case shay::StatementKind::OutputText:
-    if(!ctx.check_only)shay_runtime_write((s.value+"\n").c_str());
-    break;
    case shay::StatementKind::LogText:
-    if(!log_configuration_ready(ctx)){failure="'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use";success=false;}
-    else if(!ctx.check_only&&!append_log(ctx,s.value)){failure="cannot write log file '"+configured_log_path(ctx).string()+"'";success=false;}
+   case shay::StatementKind::OutputTextExit:{
+    std::string rendered;
+    if(!interpolate_string(s.value,ctx,scope,rendered,failure)){success=false;break;}
+    if(s.kind==shay::StatementKind::LogText){
+     if(!log_configuration_ready(ctx)){failure="'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use";success=false;}
+     else if(!ctx.check_only&&!append_log(ctx,rendered)){failure="cannot write log file '"+configured_log_path(ctx).string()+"'";success=false;}
+    }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
+    if(s.kind==shay::StatementKind::OutputTextExit){ctx.exit_requested=true;failure="program terminated by instxtexit";return false;}
     break;
-   case shay::StatementKind::OutputTextExit:
-    if(!ctx.check_only)shay_runtime_write((s.value+"\n").c_str());
-    ctx.exit_requested=true;
-    failure="program terminated by instxtexit";
-    return false;
+   }
    case shay::StatementKind::OutputValue:{
     for(const auto&name:s.output_names){
      auto map=ctx.maps.find(name);
@@ -216,7 +239,7 @@ auto set=ctx.sets.find(name);
      }
      auto value=ctx.values.find(name);
      if(value!=ctx.values.end()){
-      if(!ctx.check_only)shay_runtime_write((value->second+"\n").c_str());
+      if(!ctx.check_only)shay_runtime_write((value_text(value->second)+"\n").c_str());
      }else{
       failure="unknown variable '"+name+"'";
       success=false;
@@ -601,16 +624,17 @@ void execute_file(const fs::path&input,Context&ctx){
     diagnose(ctx,input,s.line,"'forw' is only valid inside a function");
     break;
    case shay::StatementKind::OutputText:
-    if(!ctx.check_only)shay_runtime_write((s.value+"\n").c_str());
-    break;
    case shay::StatementKind::LogText:
-    if(!log_configuration_ready(ctx))diagnose(ctx,input,s.line,"'logit/>' requires both '$logindxfl' and '$logindxnm' to be declared before use");
-    else if(!ctx.check_only&&!append_log(ctx,s.value))diagnose(ctx,input,s.line,"cannot write log file '"+configured_log_path(ctx).string()+"'");
+   case shay::StatementKind::OutputTextExit:{
+    std::string rendered,failure;
+    if(!interpolate_string(s.value,ctx,ctx.numbers,rendered,failure)){diagnose(ctx,input,s.line,failure);break;}
+    if(s.kind==shay::StatementKind::LogText){
+     if(!log_configuration_ready(ctx))diagnose(ctx,input,s.line,"'logit/>' requires both '$logindxfl' and '$logindxnm' to be declared before use");
+     else if(!ctx.check_only&&!append_log(ctx,rendered))diagnose(ctx,input,s.line,"cannot write log file '"+configured_log_path(ctx).string()+"'");
+    }else if(!ctx.check_only)shay_runtime_write((rendered+"\n").c_str());
+    if(s.kind==shay::StatementKind::OutputTextExit)ctx.exit_requested=true;
     break;
-   case shay::StatementKind::OutputTextExit:
-    if(!ctx.check_only)shay_runtime_write((s.value+"\n").c_str());
-    ctx.exit_requested=true;
-    break;
+   }
    case shay::StatementKind::OutputValue:{
     for(const auto&name:s.output_names){
      auto map=ctx.maps.find(name);
@@ -632,7 +656,7 @@ auto set=ctx.sets.find(name);
      }
      auto found=ctx.values.find(name);
      if(found==ctx.values.end())diagnose(ctx,input,s.line,"unknown variable '"+name+"'");
-     else if(!ctx.check_only)shay_runtime_write((found->second+"\n").c_str());
+     else if(!ctx.check_only)shay_runtime_write((value_text(found->second)+"\n").c_str());
     }
     break;
    }
