@@ -656,7 +656,7 @@ auto set=ctx.sets.find(name);
      }
      auto found=ctx.values.find(name);
      if(found==ctx.values.end())diagnose(ctx,input,s.line,"unknown variable '"+name+"'");
-     else if(!ctx.check_only)shay_runtime_write((found->second+"\n").c_str());
+     else if(!ctx.check_only)shay_runtime_write((value_text(found->second)+"\n").c_str());
     }
     break;
    }
