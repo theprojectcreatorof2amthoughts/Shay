@@ -603,13 +603,14 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
   out<<"static const std::vector<std::pair<std::string,std::string>> shay_pyinit_resources = {\n";
   for(const auto&resource:ctx.pyinit_resources){
    const std::string encoded=pyinit_hex_encode(resource.second);
-   out<<" {"<<cpp_string(resource.first)<<",std::string(";
+   out<<" {"<<cpp_string(resource.first)<<",";
+   bool first_chunk=true;
    for(std::size_t offset=0;offset<encoded.size();offset+=16000){
-    if(offset)out<<" + ";
-    out<<cpp_string(encoded.substr(offset,16000));
+    if(first_chunk){out<<"std::string("<<cpp_string(encoded.substr(offset,16000))<<")";first_chunk=false;}
+    else out<<" + "<<cpp_string(encoded.substr(offset,16000));
    }
-   if(encoded.empty())out<<cpp_string("");
-   out<<")},\n";
+   if(first_chunk)out<<"std::string()";
+   out<<"},\n";
   }
   out<<"};\n"
        "static bool shay_pyinit_decode_hex(const std::string&value,std::string&decoded){if(value.size()%2)return false;auto digit=[](char c)->int{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;return -1;};decoded.clear();decoded.reserve(value.size()/2);for(std::size_t i=0;i<value.size();i+=2){int hi=digit(value[i]),lo=digit(value[i+1]);if(hi<0||lo<0)return false;decoded.push_back(static_cast<char>((hi<<4)|lo));}return true;}\n"
