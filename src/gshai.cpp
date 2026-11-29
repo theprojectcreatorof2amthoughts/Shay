@@ -1034,6 +1034,25 @@ int main(int argc,char**argv){
    candidates.push_back(parent.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
    candidates.push_back(parent/".."/"src"/"pyinit_runtime.hpp");
   }
+  if(const char*path_environment=std::getenv("PATH")){
+   const std::string paths(path_environment);
+#ifdef _WIN32
+   constexpr char path_separator=';';
+#else
+   constexpr char path_separator=':';
+#endif
+   std::size_t begin=0;
+   while(begin<=paths.size()){
+    const auto end=paths.find(path_separator,begin);
+    const fs::path directory=paths.substr(begin,end==std::string::npos?std::string::npos:end-begin);
+    if(!directory.empty()){
+     candidates.push_back(directory.parent_path()/"share"/"shay"/"include"/"pyinit_runtime.hpp");
+     candidates.push_back(directory.parent_path()/"src"/"pyinit_runtime.hpp");
+    }
+    if(end==std::string::npos)break;
+    begin=end+1;
+   }
+  }
   std::error_code cwd_ec;const auto cwd=fs::current_path(cwd_ec);
   if(!cwd_ec)candidates.push_back(cwd/"src"/"pyinit_runtime.hpp");
   for(const auto&candidate:candidates)if(fs::is_regular_file(candidate,header_ec)&&!header_ec){pyinit_runtime_header=fs::absolute(candidate,header_ec);break;}
