@@ -442,7 +442,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
  for(const auto&s:body){
   switch(s.kind){
    case shay::StatementKind::PythonBlock:
-    out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\\n";break;
+    out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
     if(!function_name.empty()){
      out<<indent<<"shay_failures["<<cpp_string(function_name)<<"]="<<cpp_string("function explicitly marked as failed")<<"; shay_handled_failures.erase("<<cpp_string(function_name)<<");\n";
