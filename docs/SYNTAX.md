@@ -45,7 +45,7 @@ instxt/>"Hello, +_name_+!"
 logit/>"Processed +_count_+ records for +_name_+."
 \`\`\`
 
-Interpolation is evaluated when the output statement runs, in both \`shaii\` and compiled \`gshai\` programs. A missing variable produces an \`unknown interpolation variable\` runtime error. Text that does not form a valid \`+_identifier_+\` placeholder is kept literally.
+Interpolation is evaluated when the output statement runs, in both `shaii` and compiled `gshai` programs. Undefined values interpolate as the literal text `undef`, distinct from the string value `"undef"`. A missing variable produces an `unknown interpolation variable` runtime error. Text that does not form a valid `+_identifier_+` placeholder is kept literally.
 
 ## Log files
 
