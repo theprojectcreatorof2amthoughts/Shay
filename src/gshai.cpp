@@ -452,11 +452,11 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
    case shay::StatementKind::ReturnValue:
     out<<indent<<"return ("<<cpp_expression(s.value)<<");\n";break;
    case shay::StatementKind::OutputText:
-    out<<indent<<"shay_runtime_write("<<cpp_string(s.value+"\n")<<");\n";break;
+    out<<indent<<"shay_runtime_write((shay_interpolate("<<cpp_string(s.value)<<", values) + "<<cpp_string("\n")<<").c_str());\n";break;
    case shay::StatementKind::LogText:
-    out<<indent<<"shay_log("<<cpp_string(s.value)<<");\n";break;
+    out<<indent<<"shay_log(shay_interpolate("<<cpp_string(s.value)<<", values));\n";break;
    case shay::StatementKind::OutputTextExit:
-    out<<indent<<"shay_runtime_write("<<cpp_string(s.value+"\n")<<"); throw ShayExit{};\n";break;
+    out<<indent<<"shay_runtime_write((shay_interpolate("<<cpp_string(s.value)<<", values) + "<<cpp_string("\n")<<").c_str()); throw ShayExit{};\n";break;
    case shay::StatementKind::OutputValue:
     for(const auto&name:s.output_names){
      if(s.output_indexed)
@@ -599,6 +599,8 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
+
+       "static std::string shay_interpolate(const std::string& source,const std::unordered_map<std::string,std::string>& values){std::string result;for(std::size_t i=0;i<source.size();){if(i+1<source.size()&&source[i]=='+'&&source[i+1]=='_'){auto end=source.find(\"_+\",i+2);if(end!=std::string::npos){std::string name=source.substr(i+2,end-i-2);bool valid=!name.empty()&&((name[0]>='A'&&name[0]<='Z')||(name[0]>='a'&&name[0]<='z')||name[0]=='_');for(std::size_t j=1;valid&&j<name.size();++j){char c=name[j];valid=(c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}if(valid){auto value=values.find(name);if(value==values.end())throw std::runtime_error(\"unknown interpolation variable '\"+name+\"'\");result+=value->second;i=end+2;continue;}}}result.push_back(source[i++]);}return result;}\n"
        "static void shay_runtime_write(const char* text) { if(text){if(shay_ui_capture)shay_ui_capture->append(text);else{std::fputs(text,stdout);std::fflush(stdout);}} }\n";
  if(ctx.has_python_blocks){
   out<<"static const std::vector<std::pair<std::string,std::string>> shay_pyinit_resources = {\n";
@@ -755,11 +757,11 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx," ");out<<" }";}
     out<<"\n";break;
    case shay::StatementKind::OutputText:
-    out<<" shay_runtime_write("<<cpp_string(s.value+"\n")<<");\n";break;
+    out<<" shay_runtime_write((shay_interpolate("<<cpp_string(s.value)<<", values) + "<<cpp_string("\n")<<").c_str());\n";break;
    case shay::StatementKind::LogText:
-    out<<" shay_log("<<cpp_string(s.value)<<");\n";break;
+    out<<" shay_log(shay_interpolate("<<cpp_string(s.value)<<", values));\n";break;
    case shay::StatementKind::OutputTextExit:
-    out<<" shay_runtime_write("<<cpp_string(s.value+"\n")<<"); throw ShayExit{};\n";break;
+    out<<" shay_runtime_write((shay_interpolate("<<cpp_string(s.value)<<", values) + "<<cpp_string("\n")<<").c_str()); throw ShayExit{};\n";break;
    case shay::StatementKind::OutputValue:
     for(const auto&name:s.output_names){
      if(s.output_indexed)
