@@ -628,8 +628,18 @@ void execute_file(const fs::path&input,Context&ctx){
     };
     validate_log_config(s.body,validate_log_config);
     validate_log_config(s.else_body,validate_log_config);
-    bool condition=false;std::string error;
-    if(!evaluate_condition(s.condition,ctx.numbers,ctx,condition,error)){diagnose(ctx,input,s.line,"invalid ifit condition: "+error);break;}
+    std::unordered_map<std::string,std::string> embedded_resources;
+    std::string error;
+    for(const auto&resource_name:shay::detail::embedded_text_paths(s.condition)){
+     fs::path resource_path(resource_name);
+     if(resource_path.is_relative())resource_path=input.parent_path()/resource_path;
+     std::ifstream resource_file(resource_path,std::ios::binary);
+     if(!resource_file){error="cannot read embedded text file '"+resource_name+"'";break;}
+     std::ostringstream resource_contents;resource_contents<<resource_file.rdbuf();
+     embedded_resources.emplace(resource_name,resource_contents.str());
+    }
+    bool condition=false;
+    if(!error.empty()||!evaluate_condition(s.condition,ctx.numbers,ctx,embedded_resources,condition,error)){diagnose(ctx,input,s.line,"invalid ifit condition: "+error);break;}
     {auto scope=ctx.numbers;{std::string ignored;if(condition)execute_statements(s.body,ctx,input,scope,ignored);else execute_statements(s.else_body,ctx,input,scope,ignored);}}
     break;
    }
