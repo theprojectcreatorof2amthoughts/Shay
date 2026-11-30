@@ -4,7 +4,7 @@ This document records the accepted Shay vocabulary and the current grammar. Shay
 
 ## Output and variables
 
-All four output/input statements use the self-closing `/>` operator: `instxt/>`, `instxtexit/>`, `insval/>`, and `inpvarforw/>`. Their previous hyphen forms are no longer accepted.
+All four output/input statements use the self-closing `/>` operator: `instxt/>`, `instxtexit/>`, `insval/>`, and `inpvarforw/>`. Their previous hyphen forms are no longer accepted. `inpvarforw/>` accepts a variable name and an optional quoted prompt; the prompt is printed immediately before reading a full input line.
 
 ```shay
 instxt/>"Hello, world!"
