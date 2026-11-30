@@ -63,7 +63,7 @@ inline std::string expand_logic_rhs(const std::string&left,const std::string&rig
  for(const auto&op:ops){
   int depth=0;bool quoted=false,escaped=false;
   for(std::size_t i=0;i+op.size()<=left.size();++i){
-   if(quoted){if(escaped)escaped=false;else if(left[i]=='\\\\')escaped=true;else if(left[i]=='"')quoted=false;continue;}
+   if(quoted){if(escaped)escaped=false;else if(left[i]=='\\')escaped=true;else if(left[i]=='"')quoted=false;continue;}
    if(left[i]=='"'){quoted=true;continue;}
    if(left[i]=='('){++depth;continue;}if(left[i]==')'){--depth;continue;}
    if(depth==0&&left.compare(i,op.size(),op)==0)
