@@ -77,7 +77,7 @@ void diagnose(BuildContext&ctx,const fs::path&file,std::size_t line,const std::s
 std::unordered_set<std::string> expression_names(const std::string&source){
  std::unordered_set<std::string> names;const std::regex identifier(R"([A-Za-z_][A-Za-z0-9_]*)");
  std::string unquoted;bool in_string=false,escaped=false;
- for(char ch:source){if(in_string){if(escaped)escaped=false;else if(ch=='\\\\')escaped=true;else if(ch=='"')in_string=false;continue;}if(ch=='"'){in_string=true;continue;}unquoted.push_back(ch);}
+ for(char ch:source){if(in_string){if(escaped)escaped=false;else if(ch=='\\')escaped=true;else if(ch=='"')in_string=false;continue;}if(ch=='"'){in_string=true;continue;}unquoted.push_back(ch);}
  for(std::sregex_iterator it(unquoted.begin(),unquoted.end(),identifier),end;it!=end;++it)names.insert(it->str());
  return names;
 }
@@ -405,7 +405,7 @@ std::string cpp_condition(const std::string&raw){
  auto split=[&](const std::string&word){
    int depth=0;bool quoted=false,escaped=false;
    for(std::size_t i=0;i+word.size()<=condition.size();++i){
-    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
+    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
     if(condition[i]=='"'){quoted=true;continue;}
     if(condition[i]=='('){++depth;continue;}
     if(condition[i]==')'){--depth;continue;}
@@ -429,7 +429,7 @@ std::string cpp_condition(const std::string&raw){
  for(const auto&op:operators){
    int depth=0;bool quoted=false,escaped=false;
    for(std::size_t i=0;i+op.size()<=condition.size();++i){
-    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
+    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
     if(condition[i]=='"'){quoted=true;continue;}
     if(condition[i]=='('){++depth;continue;}if(condition[i]==')'){--depth;continue;}
     if(depth==0&&condition.compare(i,op.size(),op)==0){
