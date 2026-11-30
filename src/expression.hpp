@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
+#include <vector>
 namespace shay {
 class NumericExpression {
 public:
@@ -34,6 +35,47 @@ namespace detail {
 inline std::string trim_condition(const std::string&s){
  const auto first=s.find_first_not_of(" \t\r\n");if(first==std::string::npos)return {};
  const auto last=s.find_last_not_of(" \t\r\n");return s.substr(first,last-first+1);
+}
+inline bool parse_embedded_text_resource(const std::string&raw,std::string&filename,std::size_t*consumed=nullptr){
+ std::size_t i=0;auto skip=[&](){while(i<raw.size()&&std::isspace(static_cast<unsigned char>(raw[i])))++i;};
+ skip();if(i>=raw.size()||raw[i++]!='{')return false;skip();
+ if(i>=raw.size()||raw[i++]!='[')return false;skip();
+ if(i>=raw.size()||raw[i++]!='"')return false;
+ filename.clear();bool closed=false;
+ while(i<raw.size()){
+  char c=raw[i++];
+  if(c=='"'){closed=true;break;}
+  if(c=='\\'&&i<raw.size()){
+   char e=raw[i++];
+   switch(e){case 'n':filename.push_back('\n');break;case 'r':filename.push_back('\r');break;case 't':filename.push_back('\t');break;default:filename.push_back(e);break;}
+  }else filename.push_back(c);
+ }
+ if(!closed)return false;skip();
+ if(i>=raw.size()||raw[i++]!=']')return false;skip();
+ if(i>=raw.size()||raw[i++]!='}')return false;
+ if(consumed)*consumed=i;
+ return !filename.empty();
+}
+inline std::vector<std::string> embedded_text_paths(const std::string&source){
+ std::vector<std::string> paths;bool quoted=false,escaped=false;
+ for(std::size_t i=0;i<source.size();++i){
+  if(quoted){if(escaped)escaped=false;else if(source[i]=='\\')escaped=true;else if(source[i]=='"')quoted=false;continue;}
+  if(source[i]=='"'){quoted=true;continue;}
+  if(source[i]=='{'){std::string name;std::size_t used=0;if(parse_embedded_text_resource(source.substr(i),name,&used)){paths.push_back(name);i+=used-1;}}
+ }
+ return paths;
+}
+inline bool embedded_text_contains(const std::string&value,const std::string&contents){
+ std::size_t start=0;
+ while(start<=contents.size()){
+  const auto end=contents.find('\n',start);
+  std::string line=contents.substr(start,end==std::string::npos?std::string::npos:end-start);
+  if(!line.empty()&&line.back()=='\\r')line.pop_back();
+  if(!line.empty()&&line==value)return true;
+  if(end==std::string::npos)break;
+  start=end+1;
+ }
+ return false;
 }
 inline bool wraps_condition(const std::string&s){
  if(s.size()<2||s.front()!='('||s.back()!=')')return false;
@@ -72,14 +114,14 @@ inline std::string expand_logic_rhs(const std::string&left,const std::string&rig
  }
  return rhs;
 }
-inline bool condition(const std::string&raw,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,bool&result,std::string&error){
+inline bool condition(const std::string&raw,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,const std::unordered_map<std::string,std::string>&resources,bool&result,std::string&error){
  std::string s=trim_condition(raw);
  while(wraps_condition(s))s=trim_condition(s.substr(1,s.size()-2));
  auto pos=find_logic(s,"orit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+4)),values,strings,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,resources,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+4)),values,strings,resources,b,error))return false;result=b;return true;}
  pos=find_logic(s,"andit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+5)),values,strings,b,error))return false;result=b;return true;}
- if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,result,error))return false;result=!result;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+5)),values,strings,resources,b,error))return false;result=b;return true;}
+ if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,resources,result,error))return false;result=!result;return true;}
  const std::string ops[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:ops){
   int depth=0;bool quoted=false,escaped=false;
@@ -90,6 +132,16 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
    if(depth==0&&s.compare(i,op.size(),op)==0){
     const std::string lhs=trim_condition(s.substr(0,i));
     const std::string rhs=trim_condition(s.substr(i+op.size()));
+    std::string embedded_name;
+    if(parse_embedded_text_resource(rhs,embedded_name)){
+     auto resource=resources.find(embedded_name);
+     if(resource==resources.end()){error="embedded text resource '"+embedded_name+"' was not loaded";return false;}
+     if(op!="=="&&op!="="&&op!="!="){error="embedded text comparisons support only ==, =, and !=";return false;}
+     if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0])||lhs[0]=='_'))||lhs[0]=='_')||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of an embedded text comparison must be a variable name";return false;}
+     auto found=strings.find(lhs);if(found==strings.end()){error="unknown string value '"+lhs+"'";return false;}
+     const bool contains=embedded_text_contains(found->second,resource->second);
+     result=op=="!="?!contains:contains;return true;
+    }
     if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
      if(op!="=="&&op!="="&&op!="!="){error="quoted string comparisons support only ==, =, and !=";return false;}
      if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_'))||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of a string comparison must be a variable name";return false;}
@@ -109,11 +161,15 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
 }
 }
 inline bool evaluate_condition(const std::string&condition,const std::unordered_map<std::string,double>&values,bool&result,std::string&error){
- static const std::unordered_map<std::string,std::string> no_strings;
- return detail::condition(condition,values,no_strings,result,error);
+ static const std::unordered_map<std::string,std::string> no_strings,no_resources;
+ return detail::condition(condition,values,no_strings,no_resources,result,error);
 }
 inline bool evaluate_condition(const std::string&condition,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,bool&result,std::string&error){
- return detail::condition(condition,values,strings,result,error);
+ static const std::unordered_map<std::string,std::string> no_resources;
+ return detail::condition(condition,values,strings,no_resources,result,error);
+}
+inline bool evaluate_condition(const std::string&condition,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,const std::unordered_map<std::string,std::string>&resources,bool&result,std::string&error){
+ return detail::condition(condition,values,strings,resources,result,error);
 }
 }
 #endif
