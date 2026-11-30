@@ -70,7 +70,7 @@ inline bool embedded_text_contains(const std::string&value,const std::string&con
  while(start<=contents.size()){
   const auto end=contents.find('\n',start);
   std::string line=contents.substr(start,end==std::string::npos?std::string::npos:end-start);
-  if(!line.empty()&&line.back()=='\\r')line.pop_back();
+  if(!line.empty()&&line.back()=='\r')line.pop_back();
   if(!line.empty()&&line==value)return true;
   if(end==std::string::npos)break;
   start=end+1;
