@@ -105,7 +105,7 @@ ifit (age >= 18 andit score > 70) orit score == 100
 exec
 ```
 
-Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics. String equality comparisons use a variable on the left and a quoted string value on the right; use \`==\`, \`=\`, or \`!=\`. This is useful for input values, which are read as strings. For example, \`ifit answer == "y"\` and \`ifit serial == "9384531"\`. Quoted string values are not valid on the left side.
+Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics. String equality comparisons use a variable on the left and a quoted string value on the right; use \`==\`, \`=\`, or \`!=\`. This is useful for input values, which are read as strings. For example, \`ifit answer == "y"\` and \`ifit serial == "9384531"\`. Quoted string values are not valid on the left side. An embedded text file can be used as the right-hand side of a string comparison with `{["file.txt"]}`. The file is treated as a list: each non-empty line is one exact accepted value. The interpreter reads the file relative to the `.shay` source file, while `gshai` embeds its contents into standalone executables and `.sho` objects, so compiled programs do not need the original `.txt` file at runtime.
 
 Conditional bodies currently support output statements, function calls, nested conditionals, and an optional `elseit` fallback branch; other statements are not implemented yet.
 

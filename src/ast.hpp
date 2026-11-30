@@ -25,6 +25,7 @@ struct Statement {
     std::size_t list_index = 0;
     std::vector<std::string> list_items;
     std::vector<std::pair<std::string,std::string>> map_items;
+    std::vector<std::pair<std::string,std::string>> embedded_resources;
 };
 struct ParseError { std::size_t line; std::size_t column; std::string message; };
 struct Program { std::vector<Statement> statements; std::vector<ParseError> errors; };

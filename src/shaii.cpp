@@ -123,7 +123,7 @@ bool append_log(const Context&ctx,const std::string&message){
  if(message.empty()||message.back()!='\n')stream.put('\n');
  return static_cast<bool>(stream);
 }
-bool evaluate_condition(const std::string&source,const NumberScope&scope,Context&ctx,bool&result,std::string&error){
+bool evaluate_condition(const std::string&source,const NumberScope&scope,Context&ctx,const std::unordered_map<std::string,std::string>&resources,bool&result,std::string&error){
  auto trim=[](const std::string&value){const auto first=value.find_first_not_of(" \t\r\n");if(first==std::string::npos)return std::string();const auto last=value.find_last_not_of(" \t\r\n");return value.substr(first,last-first+1);};
  const std::string condition=trim(source);
  if(condition.rfind("!#",0)==0){
@@ -133,7 +133,7 @@ bool evaluate_condition(const std::string&source,const NumberScope&scope,Context
   if(result)ctx.handled_failures.insert(name);
   return true;
  }
- return shay::evaluate_condition(condition,scope,ctx.values,result,error);
+ return shay::evaluate_condition(condition,scope,ctx.values,resources,result,error);
 }
 bool execute_statements(const std::vector<shay::Statement>&statements,Context&ctx,const fs::path&file,NumberScope&scope,std::string&failure,ReturnFlow*return_flow=nullptr);
 bool call_function(const shay::Statement&call,Context&ctx,const fs::path&file,NumberScope&callerScope){
@@ -348,8 +348,18 @@ auto set=ctx.sets.find(name);
     break;
    }
    case shay::StatementKind::If:{
+    std::unordered_map<std::string,std::string> embedded_resources;
+    for(const auto&resource_name:shay::detail::embedded_text_paths(s.condition)){
+     fs::path resource_path(resource_name);
+     if(resource_path.is_relative())resource_path=file.parent_path()/resource_path;
+     std::ifstream resource_file(resource_path,std::ios::binary);
+     if(!resource_file){failure="cannot read embedded text file '"+resource_name+"'";success=false;break;}
+     std::ostringstream resource_contents;resource_contents<<resource_file.rdbuf();
+     embedded_resources.emplace(resource_name,resource_contents.str());
+    }
+    if(!success)break;
     bool condition=false;std::string error;
-    if(!evaluate_condition(s.condition,scope,ctx,condition,error)){failure="invalid ifit condition: "+error;success=false;break;}
+    if(!evaluate_condition(s.condition,scope,ctx,embedded_resources,condition,error)){failure="invalid ifit condition: "+error;success=false;break;}
     std::string nestedFailure;
     const bool nestedOk=condition?execute_statements(s.body,ctx,file,scope,nestedFailure,return_flow):execute_statements(s.else_body,ctx,file,scope,nestedFailure,return_flow);
     if(!nestedOk&&!ctx.exit_requested){failure=nestedFailure;success=false;}
@@ -535,6 +545,7 @@ void execute_file(const fs::path&input,Context&ctx){
   if(ctx.exit_requested)break;
   switch(s.kind){
    case shay::StatementKind::EntrySyntaxMetadata:break;
+   case shay::StatementKind::DeclareMethod:break;
    case shay::StatementKind::UseEntry:{
     const auto entries=shay::discover_shaye_entries(input);
     const auto entry=entries.find(s.name);
@@ -618,8 +629,18 @@ void execute_file(const fs::path&input,Context&ctx){
     };
     validate_log_config(s.body,validate_log_config);
     validate_log_config(s.else_body,validate_log_config);
-    bool condition=false;std::string error;
-    if(!evaluate_condition(s.condition,ctx.numbers,ctx,condition,error)){diagnose(ctx,input,s.line,"invalid ifit condition: "+error);break;}
+    std::unordered_map<std::string,std::string> embedded_resources;
+    std::string error;
+    for(const auto&resource_name:shay::detail::embedded_text_paths(s.condition)){
+     fs::path resource_path(resource_name);
+     if(resource_path.is_relative())resource_path=input.parent_path()/resource_path;
+     std::ifstream resource_file(resource_path,std::ios::binary);
+     if(!resource_file){error="cannot read embedded text file '"+resource_name+"'";break;}
+     std::ostringstream resource_contents;resource_contents<<resource_file.rdbuf();
+     embedded_resources.emplace(resource_name,resource_contents.str());
+    }
+    bool condition=false;
+    if(!error.empty()||!evaluate_condition(s.condition,ctx.numbers,ctx,embedded_resources,condition,error)){diagnose(ctx,input,s.line,"invalid ifit condition: "+error);break;}
     {auto scope=ctx.numbers;{std::string ignored;if(condition)execute_statements(s.body,ctx,input,scope,ignored);else execute_statements(s.else_body,ctx,input,scope,ignored);}}
     break;
    }

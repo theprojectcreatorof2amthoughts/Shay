@@ -1491,4 +1491,40 @@ fi
 grep -q "cannot open Mouz source" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing Mouz source diagnostic"; }
 pass "SHUI diagnoses missing .mozf source files referenced by the Windows adapter"
 
+
+# Embedded text resources can be compared against any exact line in a .txt file.
+mkdir -p "$TMP/embedded-serials"
+cat > "$TMP/embedded-serials/serials.txt" <<'EOF'
+9384531
+8271942
+5193820
+EOF
+cat > "$TMP/embedded-serials/main.shay" <<'EOF'
+inpvarforw/>sn "Serial Number: "
+ifit sn == {["serials.txt"]}
+    instxt/>"Serial accepted"
+elseit
+    instxt/>"Unknown serial number"
+exec
+EOF
+out=$(printf '8271942\n' | "$SHAII" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list match"
+[ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "interpreter embedded serial-list match output"
+out=$(printf '1234567\n' | "$SHAII" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list rejection"
+[ "$out" = "$(printf 'Serial Number: Unknown serial number')" ] || fail "interpreter embedded serial-list rejection output"
+pass "shaii compares input strings against every exact non-empty line in an embedded text resource"
+
+"$GSHAI" -o "$TMP/embedded-serials/serial-app" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list executable"; }
+out=$(printf '5193820\n' | "$TMP/embedded-serials/serial-app") || fail "run embedded serial-list executable"
+[ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "compiled embedded serial-list match output"
+out=$(printf '1234567\n' | "$TMP/embedded-serials/serial-app") || fail "run embedded serial-list rejection"
+[ "$out" = "$(printf 'Serial Number: Unknown serial number')" ] || fail "compiled embedded serial-list rejection output"
+pass "gshai embeds the complete text resource into standalone executables"
+
+"$GSHAI" -ob "$TMP/embedded-serials/serial-main.sho" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list object"; }
+rm "$TMP/embedded-serials/serials.txt"
+"$GSHAI" -o "$TMP/embedded-serials/serial-object-app" "$TMP/embedded-serials/serial-main.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link embedded serial-list object without source text file"; }
+out=$(printf '9384531\n' | "$TMP/embedded-serials/serial-object-app") || fail "run linked embedded serial-list object"
+[ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "linked object did not retain its embedded serial list"
+pass ".sho objects retain embedded text resources through a later link, without the original .txt file"
+
 printf '\nAll Shay toolchain tests passed.\n'
