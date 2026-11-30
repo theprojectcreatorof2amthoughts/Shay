@@ -54,13 +54,31 @@ inline std::size_t find_logic(const std::string&s,const std::string&word){
  }
  return std::string::npos;
 }
+inline std::string expand_logic_rhs(const std::string&left,const std::string&right){
+ const std::string rhs=trim_condition(right);
+ const std::string ops[]={"==","!=","=",">=","<=",">","<"};
+ bool starts_comparison=false;
+ for(const auto&op:ops)if(rhs.rfind(op,0)==0){starts_comparison=true;break;}
+ if(!starts_comparison)return rhs;
+ for(const auto&op:ops){
+  int depth=0;bool quoted=false,escaped=false;
+  for(std::size_t i=0;i+op.size()<=left.size();++i){
+   if(quoted){if(escaped)escaped=false;else if(left[i]=='\\\\')escaped=true;else if(left[i]=='"')quoted=false;continue;}
+   if(left[i]=='"'){quoted=true;continue;}
+   if(left[i]=='('){++depth;continue;}if(left[i]==')'){--depth;continue;}
+   if(depth==0&&left.compare(i,op.size(),op)==0)
+    return trim_condition(left.substr(0,i))+" "+rhs;
+  }
+ }
+ return rhs;
+}
 inline bool condition(const std::string&raw,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,bool&result,std::string&error){
  std::string s=trim_condition(raw);
  while(wraps_condition(s))s=trim_condition(s.substr(1,s.size()-2));
  auto pos=find_logic(s,"orit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(s.substr(pos+4),values,strings,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+4)),values,strings,b,error))return false;result=b;return true;}
  pos=find_logic(s,"andit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(s.substr(pos+5),values,strings,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+5)),values,strings,b,error))return false;result=b;return true;}
  if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,result,error))return false;result=!result;return true;}
  const std::string ops[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:ops){
