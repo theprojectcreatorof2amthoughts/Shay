@@ -289,6 +289,18 @@ out=$(printf 'compiled input with spaces\n' | "$TMP/input-created-app") || fail 
 printf '%s\n' "$out" | grep -q 'compiled input with spaces' || fail "compiled input preserves spaces"
 pass "gshai compiles inpvarforw into standard-input reading"
 
+cat > "$TMP/input-prompt.shay" <<'EOF'
+inpvarforw/>opt "uname: unercognized serial, continue?: "
+insval/>opt
+EOF
+expected=$(printf 'uname: unercognized serial, continue?: yes')
+out=$(printf 'yes\n' | "$SHAII" "$TMP/input-prompt.shay") || fail "interpreter input prompt"
+[ "$out" = "$expected" ] || fail "interpreter prints input prompt before reading"
+"$GSHAI" -o "$TMP/input-prompt-app" "$TMP/input-prompt.shay" || fail "compile input prompt"
+out=$(printf 'yes\n' | "$TMP/input-prompt-app") || fail "run compiled input prompt"
+[ "$out" = "$expected" ] || fail "compiled input prompt output"
+pass "inpvarforw prints its optional prompt in interpreter and compiled programs"
+
 CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-existing-app" "$TMP/input-existing.shay" || fail "compile existing-variable input program"
 out=$(printf 'updated compiler value\n' | "$TMP/input-existing-app") || fail "run existing-variable input program"
 printf '%s\n' "$out" | grep -q 'updated compiler value' || fail "compiled input overwrites an existing variable"
