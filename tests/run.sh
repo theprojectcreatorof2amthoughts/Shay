@@ -452,7 +452,8 @@ grep -q 'cannot import other .shaii' "$TMP/err" || fail "Shaii import restrictio
 pass "Shaii-to-Shaii imports rejected"
 
 cp "$ROOT/examples/hello.shay" "$TMP/compiled.shay"
-CXX="${CXX:-c++}" "$GSHAI" -ob "$TMP/compiled.shay" || fail "object compilation"
+compile_output=$(CXX="${CXX:-c++}" "$GSHAI" -ob "$TMP/compiled.shay") || fail "object compilation"
+[ -z "$compile_output" ] || fail "gshai -ob should not print a success message"
 test -s "$TMP/compiled.sho" || fail "missing .sho output"
 nm -g "$TMP/compiled.sho" | grep -q 'shay_program_entry' || fail ".sho missing Shay entry symbol"
 cat > "$TMP/harness.cpp" <<'EOF'
