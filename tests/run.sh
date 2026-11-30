@@ -566,6 +566,38 @@ printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compi
 if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
 pass "compiler compares string variables with quoted ifit values"
 
+cat > "$TMP/function-input.shaii" <<'EOF'
+$classfunc !machine
+    $declrmthd check
+        inpvarforw/>opt "Continue?: "
+        ifit opt == "y" orit == "yes"
+            instxt/>"Confirmation accepted"
+        elseit
+            instxt/>"Confirmation rejected"
+        exec
+        inpvarforw/>sn "Serial Number: "
+        ifit sn == "9384531"
+            instxt/>"Serial accepted"
+        elseit
+            instxt/>"Serial rejected"
+        exec
+    finish
+finish
+EOF
+cat > "$TMP/function-input.shay" <<'EOF'
+$shaiiport "function-input.shaii"
+$doclass !machine
+EOF
+out=$(printf 'yes\\n9384531\\n' | "$SHAII" "$TMP/function-input.shay") || fail "interpreter input inside class method"
+printf '%s\\n' "$out" | grep -q 'Confirmation accepted' || fail "interpreter string orit inside method"
+printf '%s\\n' "$out" | grep -q 'Serial accepted' || fail "interpreter method-local input string comparison"
+pass "interpreter supports inpvarforw and string orit inside class methods"
+CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/function-input-app" "$TMP/function-input.shay" || fail "compile input inside class method"
+out=$(printf 'yes\\n9384531\\n' | "$TMP/function-input-app") || fail "run compiled input inside class method"
+printf '%s\\n' "$out" | grep -q 'Confirmation accepted' || fail "compiled string orit inside method"
+printf '%s\\n' "$out" | grep -q 'Serial accepted' || fail "compiled method-local input string comparison"
+pass "compiler supports inpvarforw and string orit inside class methods"
+
 cat > "$TMP/quoted-string-left-invalid.shay" <<'EOF'
 brew answer = "y"
 ifit "y" == answer
