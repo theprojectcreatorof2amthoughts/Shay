@@ -66,7 +66,7 @@ out=$(printf '9384531\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "inte
 out=$(printf '\n' | "$TMP/empty-input-undef-app") || fail "compiled empty input becomes undef"
 [ "$out" = "$expected" ] || fail "compiled empty input undef output"
 out=$(printf '9384531\n' | "$TMP/empty-input-undef-app") || fail "compiled nonempty input"
-[ "$out" = "$(printf 'Serial: Input was provided')" ] || fail "compiled nonempty input remains defined"
+[ "$out" = "$(printf 'Serial: Input was provided')" ] || { printf "DEBUG compiled nonempty input: <%s> expected <%s>\n" "$out" "$(printf 'Serial: Input was provided')" >&2; fail "compiled nonempty input remains defined"; }
 pass "inpvarforw stores empty input as undef in interpreter and compiled programs"
 
 cat > "$TMP/useentry-valid.shay" <<'EOF'
