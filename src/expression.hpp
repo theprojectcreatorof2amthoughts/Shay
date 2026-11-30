@@ -120,7 +120,7 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
  auto pos=find_logic(s,"orit");
  if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,resources,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+4)),values,strings,resources,b,error))return false;result=b;return true;}
  pos=find_logic(s,"andit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+5)),values,strings,resources,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,resources,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(expand_logic_rhs(s.substr(0,pos),s.substr(pos+5)),values,strings,resources,b,error))return false;result=b;return true;}
  if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,resources,result,error))return false;result=!result;return true;}
  const std::string ops[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:ops){
