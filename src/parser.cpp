@@ -129,7 +129,7 @@ Program Parser::parse(){
    if(foundCatch){Parser catchParser(catchTokens,active_entries_);Program catchProgram=catchParser.parse();statement.else_body=std::move(catchProgram.statements);for(const auto&e:catchProgram.errors)program.errors.push_back(e);}
   }else if(match(TokenKind::Identifier,"ifit")){
    statement.kind=StatementKind::If;
-   while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
+   while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){const bool right_side=previous().kind==TokenKind::Symbol&&(previous().text=="=="||previous().text=="="||previous().text=="!=");if(!right_side){error(program.errors,"quoted string values must appear on the right side of ==, =, or !=");valid=false;}statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
    if(statement.condition.empty()){error(program.errors,"ifit requires a condition");valid=false;}
    if(peek().kind==TokenKind::Newline)++current_;
    std::vector<Token> bodyTokens,elseTokens;bool foundExec=false,seenElse=false;int ifDepth=1;
