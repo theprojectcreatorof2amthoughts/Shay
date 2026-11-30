@@ -151,7 +151,7 @@ void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t l
  }
  validate_expression_names(ctx,file,line,condition,locals,label);
 }
-void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,const std::unordered_set<std::string>&locals,const std::string&bodyLabel,const std::string&function_name=""){
+void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,std::unordered_set<std::string> locals,const std::string&bodyLabel,const std::string&function_name=""){
  for(const auto&s:body){
   if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
@@ -160,6 +160,8 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
   }else if(s.kind==shay::StatementKind::MarkFailure){
    if(function_name.empty())diagnose(ctx,file,s.line,"!#"+s.name+" is only valid inside a function");
    else if(s.name!=function_name)diagnose(ctx,file,s.line,"!#"+s.name+" can only mark the currently executing function '"+function_name+"'");
+  }else if(s.kind==shay::StatementKind::InputVariable){
+   locals.insert(s.name);
   }else if(s.kind==shay::StatementKind::OutputValue){
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name)&&!locals.count(name))
@@ -181,7 +183,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    if(!ctx.classes.count(s.name))diagnose(ctx,file,s.line,"unknown class '"+s.name+"' inside "+bodyLabel);
   }else if(s.kind==shay::StatementKind::LogText&&(!ctx.log_file_name_set&&!ctx.log_file_extension_set)){
    diagnose(ctx,file,s.line,"'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use");
-  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock){
+  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable){
    diagnose(ctx,file,s.line,"unsupported statement inside function body");
   }
  }
@@ -418,10 +420,26 @@ std::string cpp_condition(const std::string&raw){
    }
    return std::string::npos;
   };
+ auto expand_rhs=[&](const std::string&left,const std::string&right){
+  const std::string rhs=trim(right);
+  const std::string operators[]={ "==","!=","=",">=","<=",">","<" };
+  bool starts=false;for(const auto&op:operators)if(rhs.rfind(op,0)==0){starts=true;break;}
+  if(!starts)return rhs;
+  for(const auto&op:operators){
+   int depth=0;bool quoted=false,escaped=false;
+   for(std::size_t i=0;i+op.size()<=left.size();++i){
+    if(quoted){if(escaped)escaped=false;else if(left[i]=='\\')escaped=true;else if(left[i]=='"')quoted=false;continue;}
+    if(left[i]=='"'){quoted=true;continue;}
+    if(left[i]=='('){++depth;continue;}if(left[i]==')'){--depth;continue;}
+    if(depth==0&&left.compare(i,op.size(),op)==0)return trim(left.substr(0,i))+" "+rhs;
+   }
+  }
+  return rhs;
+ };
  auto pos=split("orit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(condition.substr(pos+4))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+4)))+")";
  pos=split("andit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" && "+cpp_condition(condition.substr(pos+5))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" && "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+5)))+")";
  if(condition.size()>=5&&condition.compare(0,5,"notit")==0&&
     (condition.size()==5||std::isspace(static_cast<unsigned char>(condition[5]))))
   return "!("+cpp_condition(condition.substr(5))+")";
@@ -455,6 +473,9 @@ std::string shell_quote(const std::string&value){
 void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const BuildContext&ctx,const std::string&indent,const std::string&function_name=""){
  for(const auto&s:body){
   switch(s.kind){
+   case shay::StatementKind::InputVariable:
+    if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
+    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:

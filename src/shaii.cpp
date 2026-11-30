@@ -201,6 +201,12 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     return_flow->value=value;return_flow->returned=true;
     break;
    }
+   case shay::StatementKind::InputVariable:{
+    if(file.extension()==".shaz"){failure="Zeccurs files are variable-free; 'inpvarforw' is not allowed";success=false;break;}
+    if(!ctx.check_only){if(!s.value.empty())shay_runtime_write(s.value.c_str());std::string entered;std::getline(std::cin,entered);ctx.values[s.name]=entered;scope.erase(s.name);ctx.numbers.erase(s.name);}
+    else ctx.values.emplace(s.name,std::string());
+    break;
+   }
    case shay::StatementKind::OutputText:
    case shay::StatementKind::LogText:
    case shay::StatementKind::OutputTextExit:{
