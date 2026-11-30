@@ -556,14 +556,14 @@ ifit answer == "n"
     instxt/>"Wrong answer branch"
 exec
 EOF
-out=$(printf '9384531\\n' | "$SHAII" "$TMP/quoted-string-conditions.shay") || fail "interpreter quoted string conditions"
-printf '%s\\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "interpreter quoted string equality"
-if printf '%s\\n' "$out" | grep -q 'Rejected'; then fail "interpreter quoted string false branch"; fi
+out=$(printf '9384531\n' | "$SHAII" "$TMP/quoted-string-conditions.shay") || fail "interpreter quoted string conditions"
+printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "interpreter quoted string equality"
+if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "interpreter quoted string false branch"; fi
 pass "interpreter compares string variables with quoted ifit values"
 CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/quoted-string-conditions-app" "$TMP/quoted-string-conditions.shay" || fail "compile quoted string conditions"
-out=$(printf '9384531\\n' | "$TMP/quoted-string-conditions-app") || fail "run compiled quoted string conditions"
-printf '%s\\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compiled quoted string equality"
-if printf '%s\\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
+out=$(printf '9384531\n' | "$TMP/quoted-string-conditions-app") || fail "run compiled quoted string conditions"
+printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compiled quoted string equality"
+if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
 pass "compiler compares string variables with quoted ifit values"
 cat > "$TMP/missing-exec.shay" <<'EOF'
 ifit 2 > 1
