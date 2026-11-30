@@ -49,6 +49,26 @@ out=$("$TMP/undef-value-app") || fail "run compiled undef value"
 [ "$out" = "$expected" ] || fail "compiled undef value output"
 pass "undef is a distinct value in interpreter and compiled programs"
 
+cat > "$TMP/empty-input-undef.shay" <<'EOF'
+inpvarforw/>serial "Serial: "
+ifit serial == undef
+    instxt/>"Empty input is undef"
+elseit
+    instxt/>"Input was provided"
+exec
+EOF
+expected=$(printf 'Serial: \nEmpty input is undef')
+out=$(printf '\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "interpreter empty input becomes undef"
+[ "$out" = "$expected" ] || fail "interpreter empty input undef output"
+out=$(printf '9384531\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "interpreter nonempty input"
+[ "$out" = "$(printf 'Serial: 9384531\nInput was provided')" ] || fail "interpreter nonempty input remains defined"
+"$GSHAI" -o "$TMP/empty-input-undef-app" "$TMP/empty-input-undef.shay" || fail "compile empty input undef"
+out=$(printf '\n' | "$TMP/empty-input-undef-app") || fail "compiled empty input becomes undef"
+[ "$out" = "$expected" ] || fail "compiled empty input undef output"
+out=$(printf '9384531\n' | "$TMP/empty-input-undef-app") || fail "compiled nonempty input"
+[ "$out" = "$(printf 'Serial: 9384531\nInput was provided')" ] || fail "compiled nonempty input remains defined"
+pass "inpvarforw stores empty input as undef in interpreter and compiled programs"
+
 cat > "$TMP/useentry-valid.shay" <<'EOF'
 $useentry reginit
 $useentry advsynt
