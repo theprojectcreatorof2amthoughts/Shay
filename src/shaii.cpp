@@ -133,6 +133,20 @@ bool evaluate_condition(const std::string&source,const NumberScope&scope,Context
   if(result)ctx.handled_failures.insert(name);
   return true;
  }
+ const auto undef_pos=condition.find("== undef");
+ const auto not_undef_pos=condition.find("!= undef");
+ const auto comparison_pos=undef_pos!=std::string::npos?undef_pos:not_undef_pos;
+ if(comparison_pos!=std::string::npos){
+  const std::string variable=trim(condition.substr(0,comparison_pos));
+  const std::string suffix=trim(condition.substr(comparison_pos+(undef_pos!=std::string::npos?8:8)));
+  if(suffix.empty()&&!variable.empty()&&variable.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos){
+   auto value=ctx.values.find(variable);
+   if(value==ctx.values.end()){error="unknown string value '"+variable+"'";return false;}
+   const bool is_undef=value->second.empty()||(!value->second.empty()&&value->second.front()==UndefinedMarker);
+   result=undef_pos!=std::string::npos?is_undef:!is_undef;
+   return true;
+  }
+ }
  return shay::evaluate_condition(condition,scope,ctx.values,resources,result,error);
 }
 bool execute_statements(const std::vector<shay::Statement>&statements,Context&ctx,const fs::path&file,NumberScope&scope,std::string&failure,ReturnFlow*return_flow=nullptr);
