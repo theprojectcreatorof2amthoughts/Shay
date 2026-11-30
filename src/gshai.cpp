@@ -203,7 +203,7 @@ void load_embedded_resources(std::vector<shay::Statement>&statements,const fs::p
    }
    load_embedded_resources(statement.body,source_file,ctx);
    load_embedded_resources(statement.else_body,source_file,ctx);
-  }else if(statement.kind==shay::StatementKind::DeclareFunction||statement.kind==shay::StatementKind::DeclareClass){
+  }else if(statement.kind==shay::StatementKind::DeclareFunction||statement.kind==shay::StatementKind::DeclareClass||statement.kind==shay::StatementKind::DeclareMethod){
    load_embedded_resources(statement.body,source_file,ctx);
   }
  }
