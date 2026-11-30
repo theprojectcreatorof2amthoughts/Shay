@@ -420,10 +420,27 @@ std::string cpp_condition(const std::string&raw){
    }
    return std::string::npos;
   };
+ auto expand_rhs=[&](const std::string&left,const std::string&right){
+  const std::string rhs=trim(right);
+  const std::string operators[]={"==","!=","=",">=","<=",">","<"};
+  bool starts_comparison=false;
+  for(const auto&op:operators)if(rhs.rfind(op,0)==0){starts_comparison=true;break;}
+  if(!starts_comparison)return rhs;
+  for(const auto&op:operators){
+   int depth=0;bool quoted=false,escaped=false;
+   for(std::size_t i=0;i+op.size()<=left.size();++i){
+    if(quoted){if(escaped)escaped=false;else if(left[i]=='\\\\')escaped=true;else if(left[i]=='"')quoted=false;continue;}
+    if(left[i]=='"'){quoted=true;continue;}
+    if(left[i]=='('){++depth;continue;}if(left[i]==')'){--depth;continue;}
+    if(depth==0&&left.compare(i,op.size(),op)==0)return trim(left.substr(0,i))+" "+rhs;
+   }
+  }
+  return rhs;
+ };
  auto pos=split("orit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(condition.substr(pos+4))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+4)))+")";
  pos=split("andit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" && "+cpp_condition(condition.substr(pos+5))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" && "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+5)))+")";
  if(condition.size()>=5&&condition.compare(0,5,"notit")==0&&
     (condition.size()==5||std::isspace(static_cast<unsigned char>(condition[5]))))
   return "!("+cpp_condition(condition.substr(5))+")";
