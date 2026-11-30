@@ -403,19 +403,21 @@ std::string cpp_condition(const std::string&raw){
  };
  while(wraps(condition))condition=trim(condition.substr(1,condition.size()-2));
  auto split=[&](const std::string&word){
-  int depth=0;
-  for(std::size_t i=0;i+word.size()<=condition.size();++i){
-   if(condition[i]=='('){++depth;continue;}
-   if(condition[i]==')'){--depth;continue;}
-   if(depth==0&&condition.compare(i,word.size(),word)==0){
-    const bool left=i==0||std::isspace(static_cast<unsigned char>(condition[i-1]));
-    const auto end=i+word.size();
-    const bool right=end==condition.size()||std::isspace(static_cast<unsigned char>(condition[end]));
-    if(left&&right)return i;
+   int depth=0;bool quoted=false,escaped=false;
+   for(std::size_t i=0;i+word.size()<=condition.size();++i){
+    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
+    if(condition[i]=='"'){quoted=true;continue;}
+    if(condition[i]=='('){++depth;continue;}
+    if(condition[i]==')'){--depth;continue;}
+    if(depth==0&&condition.compare(i,word.size(),word)==0){
+     const bool left=i==0||std::isspace(static_cast<unsigned char>(condition[i-1]));
+     const auto end=i+word.size();
+     const bool right=end==condition.size()||std::isspace(static_cast<unsigned char>(condition[end]));
+     if(left&&right)return i;
+    }
    }
-  }
-  return std::string::npos;
- };
+   return std::string::npos;
+  };
  auto pos=split("orit");
  if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(condition.substr(pos+4))+")";
  pos=split("andit");
@@ -425,9 +427,12 @@ std::string cpp_condition(const std::string&raw){
   return "!("+cpp_condition(condition.substr(5))+")";
  const std::string operators[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:operators){
-  int depth=0;
-  for(std::size_t i=0;i+op.size()<=condition.size();++i){
-   if(condition[i]=='('){++depth;continue;}if(condition[i]==')'){--depth;continue;}
+   int depth=0;bool quoted=false,escaped=false;
+   for(std::size_t i=0;i+op.size()<=condition.size();++i){
+    if(quoted){if(escaped)escaped=false;else if(condition[i]=='\\\\')escaped=true;else if(condition[i]=='"')quoted=false;continue;}
+    if(condition[i]=='"'){quoted=true;continue;}
+    if(condition[i]=='('){++depth;continue;}if(condition[i]==')'){--depth;continue;}
+    if(depth==0&&condition.compare(i,op.size(),op)==0){
    if(depth==0&&condition.compare(i,op.size(),op)==0){
     const std::string lhs=trim(condition.substr(0,i));
     const std::string rhs=trim(condition.substr(i+op.size()));
