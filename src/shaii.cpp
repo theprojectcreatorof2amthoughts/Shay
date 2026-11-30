@@ -543,7 +543,7 @@ void execute_file(const fs::path&input,Context&ctx){
    }
    case shay::StatementKind::InputVariable:{
     if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'inpvarforw' is not allowed");break;}
-    if(!ctx.check_only){std::string entered;std::getline(std::cin,entered);ctx.values[s.name]=entered;ctx.numbers.erase(s.name);}
+    if(!ctx.check_only){if(!s.value.empty())shay_runtime_write(s.value.c_str());std::string entered;std::getline(std::cin,entered);ctx.values[s.name]=entered;ctx.numbers.erase(s.name);}
     else ctx.values.emplace(s.name,std::string());
     break;
    }
