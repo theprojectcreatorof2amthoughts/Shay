@@ -543,6 +543,38 @@ printf '%s\n' "$out" | grep -q 'X is greater than Y' || fail "compiled ifit true
 printf '%s\n' "$out" | grep -q 'Equality works' || fail "compiled ifit equality"
 if printf '%s\n' "$out" | grep -Eq 'must not appear|Wrong else branch|Wrong nested else branch'; then fail "compiled ifit false branch"; fi
 pass "compiler generates native ifit conditionals"
+
+cat > "$TMP/quoted-string-conditions.shay" <<'EOF'
+brew answer = "y"
+inpvarforw/>serial "Serial: "
+ifit answer == "y" andit serial == "9384531"
+    instxt/>"Confirmation and serial accepted"
+elseit
+    instxt/>"Rejected"
+exec
+ifit answer == "n"
+    instxt/>"Wrong answer branch"
+exec
+EOF
+out=$(printf '9384531\n' | "$SHAII" "$TMP/quoted-string-conditions.shay") || fail "interpreter quoted string conditions"
+printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "interpreter quoted string equality"
+if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "interpreter quoted string false branch"; fi
+pass "interpreter compares string variables with quoted ifit values"
+CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/quoted-string-conditions-app" "$TMP/quoted-string-conditions.shay" || fail "compile quoted string conditions"
+out=$(printf '9384531\n' | "$TMP/quoted-string-conditions-app") || fail "run compiled quoted string conditions"
+printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compiled quoted string equality"
+if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
+pass "compiler compares string variables with quoted ifit values"
+
+cat > "$TMP/quoted-string-left-invalid.shay" <<'EOF'
+brew answer = "y"
+ifit "y" == answer
+    instxt/>"invalid"
+exec
+EOF
+if "$SHAII" --check "$TMP/quoted-string-left-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "quoted string on ifit left side"; fi
+grep -q "quoted string values must appear on the right side" "$TMP/err" || fail "quoted string left-side diagnostic"
+pass "ifit rejects quoted string values on the left side"
 cat > "$TMP/missing-exec.shay" <<'EOF'
 ifit 2 > 1
     instxt/>"missing terminator"
