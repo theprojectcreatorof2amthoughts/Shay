@@ -815,7 +815,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     emit_body(out,s.else_body,ctx,"");
     break;
    case shay::StatementKind::If:
-    out<<" if ("<<cpp_condition(s.condition)<<") {\n";
+    out<<" if ("<<cpp_condition(s.condition,s.embedded_resources)<<") {\n";
     emit_body(out,s.body,ctx," ");
     out<<" }";
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx," ");out<<" }";}
