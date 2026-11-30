@@ -433,7 +433,6 @@ std::string cpp_condition(const std::string&raw){
     if(condition[i]=='"'){quoted=true;continue;}
     if(condition[i]=='('){++depth;continue;}if(condition[i]==')'){--depth;continue;}
     if(depth==0&&condition.compare(i,op.size(),op)==0){
-   if(depth==0&&condition.compare(i,op.size(),op)==0){
     const std::string lhs=trim(condition.substr(0,i));
     const std::string rhs=trim(condition.substr(i+op.size()));
     if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
