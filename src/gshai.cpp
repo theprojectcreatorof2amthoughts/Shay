@@ -76,7 +76,9 @@ void diagnose(BuildContext&ctx,const fs::path&file,std::size_t line,const std::s
 }
 std::unordered_set<std::string> expression_names(const std::string&source){
  std::unordered_set<std::string> names;const std::regex identifier(R"([A-Za-z_][A-Za-z0-9_]*)");
- for(std::sregex_iterator it(source.begin(),source.end(),identifier),end;it!=end;++it)names.insert(it->str());
+ std::string unquoted;bool in_string=false,escaped=false;
+ for(char ch:source){if(in_string){if(escaped)escaped=false;else if(ch=='\\\\')escaped=true;else if(ch=='"')in_string=false;continue;}if(ch=='"'){in_string=true;continue;}unquoted.push_back(ch);}
+ for(std::sregex_iterator it(unquoted.begin(),unquoted.end(),identifier),end;it!=end;++it)names.insert(it->str());
  return names;
 }
 
@@ -427,6 +429,13 @@ std::string cpp_condition(const std::string&raw){
   for(std::size_t i=0;i+op.size()<=condition.size();++i){
    if(condition[i]=='('){++depth;continue;}if(condition[i]==')'){--depth;continue;}
    if(depth==0&&condition.compare(i,op.size(),op)==0){
+    const std::string lhs=trim(condition.substr(0,i));
+    const std::string rhs=trim(condition.substr(i+op.size()));
+    if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
+     if((op=="=="||op=="="||op=="!=")&&!lhs.empty()&&(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')&&lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos)
+      return "(values.at("+cpp_string(lhs)+") "+(op=="!="?"!=":"==")+" "+rhs+")";
+     return "false";
+    }
     const std::string cpp_op=op=="="?"==":op;
     return "("+cpp_expression(condition.substr(0,i))+" "+cpp_op+" "+cpp_expression(condition.substr(i+op.size()))+")";
    }
