@@ -42,7 +42,7 @@ inline bool wraps_condition(const std::string&s){
 inline std::size_t find_logic(const std::string&s,const std::string&word){
  int depth=0;bool quoted=false,escaped=false;
  for(std::size_t i=0;i+word.size()<=s.size();++i){
-  if(quoted){if(escaped)escaped=false;else if(s[i]=='\\\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
+  if(quoted){if(escaped)escaped=false;else if(s[i]=='\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
   if(s[i]=='"'){quoted=true;continue;}
   if(s[i]=='('){++depth;continue;}if(s[i]==')'){--depth;continue;}
   if(depth==0&&s.compare(i,word.size(),word)==0){
@@ -66,7 +66,7 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
  for(const auto&op:ops){
   int depth=0;bool quoted=false,escaped=false;
   for(std::size_t i=0;i+op.size()<=s.size();++i){
-   if(quoted){if(escaped)escaped=false;else if(s[i]=='\\\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
+   if(quoted){if(escaped)escaped=false;else if(s[i]=='\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
    if(s[i]=='"'){quoted=true;continue;}
    if(s[i]=='('){++depth;continue;}if(s[i]==')'){--depth;continue;}
    if(depth==0&&s.compare(i,op.size(),op)==0){
