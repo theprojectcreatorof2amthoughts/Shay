@@ -565,6 +565,16 @@ out=$(printf '9384531\n' | "$TMP/quoted-string-conditions-app") || fail "run com
 printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compiled quoted string equality"
 if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
 pass "compiler compares string variables with quoted ifit values"
+
+cat > "$TMP/quoted-string-left-invalid.shay" <<'EOF'
+brew answer = "y"
+ifit "y" == answer
+    instxt/>"invalid"
+exec
+EOF
+if "$SHAII" --check "$TMP/quoted-string-left-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "quoted string on ifit left side"; fi
+grep -q "quoted string values must appear on the right side" "$TMP/err" || fail "quoted string left-side diagnostic"
+pass "ifit rejects quoted string values on the left side"
 cat > "$TMP/missing-exec.shay" <<'EOF'
 ifit 2 > 1
     instxt/>"missing terminator"
