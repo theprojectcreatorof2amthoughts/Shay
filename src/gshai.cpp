@@ -1148,7 +1148,7 @@ int main(int argc,char**argv){
   if(!generated_file){std::cerr<<"gshai: cannot write generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
   generated_file.write(artifact.content.data(),static_cast<std::streamsize>(artifact.content.size()));
   if(!generated_file){std::cerr<<"gshai: failed while writing generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
-  std::cout<<"gshai: generated UI source "<<artifact.path.string()<<'\n';
+  if(!object_mode)std::cout<<"gshai: generated UI source "<<artifact.path.string()<<'\n';
  }
- std::cout<<"gshai: wrote "<<(object_mode?"object file ":"executable ")<<output.string()<<'\n';return 0;
+ if(!object_mode)std::cout<<"gshai: wrote executable "<<output.string()<<'\n';return 0;
 }
