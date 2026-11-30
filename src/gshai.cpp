@@ -151,7 +151,7 @@ void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t l
  }
  validate_expression_names(ctx,file,line,condition,locals,label);
 }
-void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,const std::unordered_set<std::string>&locals,const std::string&bodyLabel,const std::string&function_name=""){
+void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,std::unordered_set<std::string> locals,const std::string&bodyLabel,const std::string&function_name=""){
  for(const auto&s:body){
   if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
@@ -160,6 +160,8 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
   }else if(s.kind==shay::StatementKind::MarkFailure){
    if(function_name.empty())diagnose(ctx,file,s.line,"!#"+s.name+" is only valid inside a function");
    else if(s.name!=function_name)diagnose(ctx,file,s.line,"!#"+s.name+" can only mark the currently executing function '"+function_name+"'");
+  }else if(s.kind==shay::StatementKind::InputVariable){
+   locals.insert(s.name);
   }else if(s.kind==shay::StatementKind::OutputValue){
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name)&&!locals.count(name))
@@ -455,6 +457,9 @@ std::string shell_quote(const std::string&value){
 void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const BuildContext&ctx,const std::string&indent,const std::string&function_name=""){
  for(const auto&s:body){
   switch(s.kind){
+   case shay::StatementKind::InputVariable:
+    if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\\n";
+    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\\n";break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
