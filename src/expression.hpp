@@ -52,23 +52,32 @@ inline std::size_t find_logic(const std::string&s,const std::string&word){
  }
  return std::string::npos;
 }
-inline bool condition(const std::string&raw,const std::unordered_map<std::string,double>&values,bool&result,std::string&error){
+inline bool condition(const std::string&raw,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,bool&result,std::string&error){
  std::string s=trim_condition(raw);
  while(wraps_condition(s))s=trim_condition(s.substr(1,s.size()-2));
  auto pos=find_logic(s,"orit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(s.substr(pos+4),values,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(s.substr(pos+4),values,strings,b,error))return false;result=b;return true;}
  pos=find_logic(s,"andit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(s.substr(pos+5),values,b,error))return false;result=b;return true;}
- if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,result,error))return false;result=!result;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(s.substr(pos+5),values,strings,b,error))return false;result=b;return true;}
+ if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,result,error))return false;result=!result;return true;}
  const std::string ops[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:ops){
   int depth=0;
   for(std::size_t i=0;i+op.size()<=s.size();++i){
    if(s[i]=='('){++depth;continue;}if(s[i]==')'){--depth;continue;}
    if(depth==0&&s.compare(i,op.size(),op)==0){
-    double left=0,right=0;NumericExpression a(s.substr(0,i),values),b(s.substr(i+op.size()),values);
-    if(!a.evaluate(left,error)){error="left operand '"+s.substr(0,i)+"': "+error;return false;}
-    if(!b.evaluate(right,error)){error="right operand '"+s.substr(i+op.size())+"': "+error;return false;}
+    const std::string lhs=trim_condition(s.substr(0,i));
+    const std::string rhs=trim_condition(s.substr(i+op.size()));
+    if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
+     if(op!="=="&&op!="="&&op!="!="){error="quoted string comparisons support only ==, =, and !=";return false;}
+     if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_'))||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of a string comparison must be a variable name";return false;}
+     std::string expected;for(std::size_t j=1;j+1<rhs.size();++j){if(rhs[j]=='\\'&&j+2<rhs.size())++j;expected.push_back(rhs[j]);}
+     auto found=strings.find(lhs);if(found==strings.end()){error="unknown string value '"+lhs+"'";return false;}
+     result=op=="!="?found->second!=expected:found->second==expected;return true;
+    }
+    double left=0,right=0;NumericExpression a(lhs,values),b(rhs,values);
+    if(!a.evaluate(left,error)){error="left operand '"+lhs+"': "+error;return false;}
+    if(!b.evaluate(right,error)){error="right operand '"+rhs+"': "+error;return false;}
     if(op==">")result=left>right;else if(op=="<")result=left<right;else if(op==">=")result=left>=right;else if(op=="<=")result=left<=right;else if(op=="=="||op=="=")result=left==right;else result=left!=right;
     return true;
    }
@@ -78,7 +87,11 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
 }
 }
 inline bool evaluate_condition(const std::string&condition,const std::unordered_map<std::string,double>&values,bool&result,std::string&error){
- return detail::condition(condition,values,result,error);
+ static const std::unordered_map<std::string,std::string> no_strings;
+ return detail::condition(condition,values,no_strings,result,error);
+}
+inline bool evaluate_condition(const std::string&condition,const std::unordered_map<std::string,double>&values,const std::unordered_map<std::string,std::string>&strings,bool&result,std::string&error){
+ return detail::condition(condition,values,strings,result,error);
 }
 }
 #endif
