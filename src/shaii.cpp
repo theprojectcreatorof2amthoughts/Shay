@@ -133,7 +133,7 @@ bool evaluate_condition(const std::string&source,const NumberScope&scope,Context
   if(result)ctx.handled_failures.insert(name);
   return true;
  }
- return shay::evaluate_condition(condition,scope,result,error);
+ return shay::evaluate_condition(condition,scope,ctx.values,result,error);
 }
 bool execute_statements(const std::vector<shay::Statement>&statements,Context&ctx,const fs::path&file,NumberScope&scope,std::string&failure,ReturnFlow*return_flow=nullptr);
 bool call_function(const shay::Statement&call,Context&ctx,const fs::path&file,NumberScope&callerScope){
