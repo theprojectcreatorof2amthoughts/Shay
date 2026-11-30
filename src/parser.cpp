@@ -409,6 +409,11 @@ Program Parser::parse(){
    valid=consume(TokenKind::Symbol,"/>",program.errors,"expected '/>' after 'inpvarforw'");
    if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after 'inpvarforw/>'");
    if(valid)statement.name=previous().text;
+   if(valid&&match(TokenKind::String))statement.value=previous().text;
+   if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){
+    error(program.errors,"expected an optional quoted prompt after the input variable name");
+    valid=false;
+   }
   }else if(match(TokenKind::Identifier,"forw")){
    statement.kind=StatementKind::ReturnValue;
    statement.value=collect_expression(tokens_,current_,"",valid);
