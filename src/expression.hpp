@@ -40,8 +40,10 @@ inline bool wraps_condition(const std::string&s){
  int depth=0;for(std::size_t i=0;i<s.size();++i){if(s[i]=='(')++depth;else if(s[i]==')')--depth;if(depth==0&&i+1<s.size())return false;if(depth<0)return false;}return depth==0;
 }
 inline std::size_t find_logic(const std::string&s,const std::string&word){
- int depth=0;
+ int depth=0;bool quoted=false,escaped=false;
  for(std::size_t i=0;i+word.size()<=s.size();++i){
+  if(quoted){if(escaped)escaped=false;else if(s[i]=='\\\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
+  if(s[i]=='"'){quoted=true;continue;}
   if(s[i]=='('){++depth;continue;}if(s[i]==')'){--depth;continue;}
   if(depth==0&&s.compare(i,word.size(),word)==0){
    const bool left=i==0||std::isspace(static_cast<unsigned char>(s[i-1]));
@@ -58,12 +60,14 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
  auto pos=find_logic(s,"orit");
  if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(a){result=true;return true;}bool b=false;if(!condition(s.substr(pos+4),values,strings,b,error))return false;result=b;return true;}
  pos=find_logic(s,"andit");
- if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(s.substr(pos+5),values,strings,b,error))return false;result=b;return true;}
+ if(pos!=std::string::npos){bool a=false;if(!condition(s.substr(0,pos),values,strings,a,error))return false;if(!a){result=false;return true;}bool b=false;if(!condition(s.substr(pos+5),values,strings,b,error))return false;result=b;return true;}
  if(s.rfind("notit ",0)==0){if(!condition(s.substr(6),values,strings,result,error))return false;result=!result;return true;}
  const std::string ops[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:ops){
-  int depth=0;
+  int depth=0;bool quoted=false,escaped=false;
   for(std::size_t i=0;i+op.size()<=s.size();++i){
+   if(quoted){if(escaped)escaped=false;else if(s[i]=='\\\\')escaped=true;else if(s[i]=='"')quoted=false;continue;}
+   if(s[i]=='"'){quoted=true;continue;}
    if(s[i]=='('){++depth;continue;}if(s[i]==')'){--depth;continue;}
    if(depth==0&&s.compare(i,op.size(),op)==0){
     const std::string lhs=trim_condition(s.substr(0,i));
