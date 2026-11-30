@@ -138,7 +138,7 @@ void warn_about_unused_variables(BuildContext&ctx){
    diagnose(ctx,declaration.first,declaration.second.line,"variable '"+declaration.second.name+"' is never used",true);
 }
 void validate_expression_names(BuildContext&ctx,const fs::path&file,std::size_t line,const std::string&source,const std::unordered_set<std::string>&locals,const std::string&label){
- for(const auto&name:expression_names(source))if(!ctx.variables.count(name)&&!locals.count(name)&&name!="true"&&name!="false"&&name!="andit"&&name!="orit"&&name!="notit")
+ for(const auto&name:expression_names(source))if(!ctx.variables.count(name)&&!locals.count(name)&&name!="true"&&name!="false"&&name!="undef"&&name!="andit"&&name!="orit"&&name!="notit")
   diagnose(ctx,file,line,label+" references unknown variable '"+name+"'");
 }
 void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t line,const std::string&source,const std::unordered_set<std::string>&locals,const std::string&label){
@@ -481,7 +481,12 @@ std::string cpp_condition(const std::string&raw,const std::vector<std::pair<std:
       return std::string("(")+(op=="!="?"!":"")+"shay_embedded_contains(values.at("+cpp_string(lhs)+"),"+cpp_string(resource->second)+"))";
      return "false";
     }
-    if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
+    if(rhs=="undef"){
+     if((op=="=="||op=="="||op=="!=")&&!lhs.empty()&&(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')&&lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos)
+      return std::string("(")+(op=="!="?"!":"")+"(values.at("+cpp_string(lhs)+")==std::string(1,static_cast<char>(2))))";
+     return "false";
+    }
+    
      if((op=="=="||op=="="||op=="!=")&&!lhs.empty()&&(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')&&lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos)
       return "(values.at("+cpp_string(lhs)+") "+(op=="!="?"!=":"==")+" "+rhs+")";
      return "false";
@@ -503,7 +508,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
   switch(s.kind){
    case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
-    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
+    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]); if(values["<<cpp_string(s.name)<<"].empty()) values["<<cpp_string(s.name)<<"]=std::string(1,static_cast<char>(2));\n";break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
