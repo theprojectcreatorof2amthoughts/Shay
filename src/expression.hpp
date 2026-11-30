@@ -145,7 +145,14 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
      const bool contains=embedded_text_contains(found->second,resource->second);
      result=op=="!="?!contains:contains;return true;
     }
-    if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
+    if(rhs=="undef"){
+      if(op!="=="&&op!="="&&op!="!="){error="undef comparisons support only ==, =, and !=";return false;}
+      if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_'))||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of an undef comparison must be a variable name";return false;}
+      auto found=strings.find(lhs);if(found==strings.end()){error="unknown string value '"+lhs+"'";return false;}
+      const bool is_undef=found->second==std::string(1,static_cast<char>(2));
+      result=op=="!="?!is_undef:is_undef;return true;
+     }
+     if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
      if(op!="=="&&op!="="&&op!="!="){error="quoted string comparisons support only ==, =, and !=";return false;}
      if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_'))||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of a string comparison must be a variable name";return false;}
      std::string expected;for(std::size_t j=1;j+1<rhs.size();++j){if(rhs[j]=='\\'&&j+2<rhs.size())++j;expected.push_back(rhs[j]);}
