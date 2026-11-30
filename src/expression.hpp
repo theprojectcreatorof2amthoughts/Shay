@@ -39,7 +39,8 @@ inline std::string trim_condition(const std::string&s){
 inline bool parse_embedded_text_resource(const std::string&raw,std::string&filename,std::size_t*consumed=nullptr){
  std::size_t i=0;auto skip=[&](){while(i<raw.size()&&std::isspace(static_cast<unsigned char>(raw[i])))++i;};
  skip();if(i>=raw.size()||raw[i++]!='{')return false;skip();
- if(i>=raw.size()||raw[i++]!='[')return false;skip();
+ if(i>=raw.size()||raw[i++]!='[')return false;
+ skip();
  if(i>=raw.size()||raw[i++]!='"')return false;
  filename.clear();bool closed=false;
  while(i<raw.size()){
@@ -50,8 +51,10 @@ inline bool parse_embedded_text_resource(const std::string&raw,std::string&filen
    switch(e){case 'n':filename.push_back('\n');break;case 'r':filename.push_back('\r');break;case 't':filename.push_back('\t');break;default:filename.push_back(e);break;}
   }else filename.push_back(c);
  }
- if(!closed)return false;skip();
- if(i>=raw.size()||raw[i++]!=']')return false;skip();
+ if(!closed)return false;
+ skip();
+ if(i>=raw.size()||raw[i++]!=']')return false;
+ skip();
  if(i>=raw.size()||raw[i++]!='}')return false;
  if(consumed)*consumed=i;
  return !filename.empty();
