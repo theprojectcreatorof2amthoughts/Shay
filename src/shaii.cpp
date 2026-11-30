@@ -545,6 +545,7 @@ void execute_file(const fs::path&input,Context&ctx){
   if(ctx.exit_requested)break;
   switch(s.kind){
    case shay::StatementKind::EntrySyntaxMetadata:break;
+   case shay::StatementKind::DeclareMethod:break;
    case shay::StatementKind::UseEntry:{
     const auto entries=shay::discover_shaye_entries(input);
     const auto entry=entries.find(s.name);
