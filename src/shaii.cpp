@@ -577,6 +577,9 @@ void execute_file(const fs::path&input,Context&ctx){
     if(ctx.log_file_name.empty()){diagnose(ctx,input,s.line,"log filename cannot be empty");break;}
     ctx.log_file_name_set=true;break;
    }
+   case shay::StatementKind::DeclareMethod:
+    diagnose(ctx,input,s.line,"method declarations are only valid inside a class");
+    break;
    case shay::StatementKind::DeclareFunction:
     if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");break;}
     if(ctx.functions.count(s.name))diagnose(ctx,input,s.line,"function '"+s.name+"' is already declared");
