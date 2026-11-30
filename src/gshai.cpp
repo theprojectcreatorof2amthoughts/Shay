@@ -1,4 +1,5 @@
 #include "ast.hpp"
+#include "expression.hpp"
 #include "imports.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
@@ -189,6 +190,24 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
  }
 }
 bool prepare_python_blocks(const std::string&source,std::string&prepared,const fs::path&file,BuildContext&ctx);
+void load_embedded_resources(std::vector<shay::Statement>&statements,const fs::path&source_file,BuildContext&ctx){
+ for(auto&statement:statements){
+  if(statement.kind==shay::StatementKind::If){
+   for(const auto&resource_name:shay::detail::embedded_text_paths(statement.condition)){
+    fs::path resource_path(resource_name);
+    if(resource_path.is_relative())resource_path=source_file.parent_path()/resource_path;
+    std::ifstream resource_file(resource_path,std::ios::binary);
+    if(!resource_file){diagnose(ctx,source_file,statement.line,"cannot read embedded text file '"+resource_name+"'");continue;}
+    std::ostringstream contents;contents<<resource_file.rdbuf();
+    statement.embedded_resources.emplace_back(resource_name,contents.str());
+   }
+   load_embedded_resources(statement.body,source_file,ctx);
+   load_embedded_resources(statement.else_body,source_file,ctx);
+  }else if(statement.kind==shay::StatementKind::DeclareFunction||statement.kind==shay::StatementKind::DeclareClass){
+   load_embedded_resources(statement.body,source_file,ctx);
+  }
+ }
+}
 void load_file(const fs::path&input,BuildContext&ctx){
  std::error_code ec;const fs::path canonical=fs::weakly_canonical(input,ec);const std::string key=(ec?input:canonical).string();
  if(ctx.active.count(key)){diagnose(ctx,input,1,"circular import detected");return;}if(ctx.loaded.count(key))return;
@@ -221,7 +240,8 @@ void load_file(const fs::path&input,BuildContext&ctx){
    return;
   }
  }
- shay::Lexer lexer(source);const auto tokens=lexer.scan();shay::Parser parser(tokens);const shay::Program program=parser.parse();
+ shay::Lexer lexer(source);const auto tokens=lexer.scan();shay::Parser parser(tokens);shay::Program program=parser.parse();
+ load_embedded_resources(program.statements,input,ctx);
  for(const auto&e:lexer.errors())diagnose(ctx,input,e.line,e.message,false,e.column);
  for(const auto&e:program.errors)diagnose(ctx,input,e.line,e.message,false,e.column);
  ctx.active.insert(key);
@@ -384,7 +404,7 @@ public:
  std::string emit(){auto result=expression();skip();if(at!=source.size())throw std::runtime_error("unexpected generated expression token");return result;}
 };
 std::string cpp_expression(const std::string&source){try{return ExpressionEmitter(source).emit();}catch(...){return "0";}}
-std::string cpp_condition(const std::string&raw){
+std::string cpp_condition(const std::string&raw,const std::vector<std::pair<std::string,std::string>>&resources={}){
  auto trim=[](const std::string&s){
   std::size_t first=0,last=s.size();
   while(first<last&&std::isspace(static_cast<unsigned char>(s[first])))++first;
@@ -437,12 +457,12 @@ std::string cpp_condition(const std::string&raw){
   return rhs;
  };
  auto pos=split("orit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" || "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+4)))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos),resources)+" || "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+4)),resources)+")";
  pos=split("andit");
- if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos))+" && "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+5)))+")";
+ if(pos!=std::string::npos)return "("+cpp_condition(condition.substr(0,pos),resources)+" && "+cpp_condition(expand_rhs(condition.substr(0,pos),condition.substr(pos+5)),resources)+")";
  if(condition.size()>=5&&condition.compare(0,5,"notit")==0&&
     (condition.size()==5||std::isspace(static_cast<unsigned char>(condition[5]))))
-  return "!("+cpp_condition(condition.substr(5))+")";
+  return "!("+cpp_condition(condition.substr(5),resources)+")";
  const std::string operators[]={">=","<=","==","!=",">","<","="};
  for(const auto&op:operators){
    int depth=0;bool quoted=false,escaped=false;
@@ -453,6 +473,14 @@ std::string cpp_condition(const std::string&raw){
     if(depth==0&&condition.compare(i,op.size(),op)==0){
     const std::string lhs=trim(condition.substr(0,i));
     const std::string rhs=trim(condition.substr(i+op.size()));
+    std::string embedded_name;
+    if(shay::detail::parse_embedded_text_resource(rhs,embedded_name)){
+     auto resource=std::find_if(resources.begin(),resources.end(),[&](const auto&item){return item.first==embedded_name;});
+     if(resource==resources.end())return "false";
+     if((op=="=="||op=="="||op=="!=")&&!lhs.empty()&&(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')&&lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos)
+      return std::string("(")+(op=="!="?"!":"")+"shay_embedded_contains(values.at("+cpp_string(lhs)+"),"+cpp_string(resource->second)+"))";
+     return "false";
+    }
     if(rhs.size()>=2&&rhs.front()=='"'&&rhs.back()=='"'){
      if((op=="=="||op=="="||op=="!=")&&!lhs.empty()&&(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')&&lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos)
       return "(values.at("+cpp_string(lhs)+") "+(op=="!="?"!=":"==")+" "+rhs+")";
@@ -561,7 +589,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     emit_body(out,s.else_body,ctx,indent,function_name);
     break;
    case shay::StatementKind::If:
-    out<<indent<<"if ("<<cpp_condition(s.condition)<<") {\n";
+    out<<indent<<"if ("<<cpp_condition(s.condition,s.embedded_resources)<<") {\n";
     emit_body(out,s.body,ctx,indent+" ",function_name);
     out<<indent<<"}";
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
