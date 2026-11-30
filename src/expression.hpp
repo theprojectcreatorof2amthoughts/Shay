@@ -137,7 +137,7 @@ inline bool condition(const std::string&raw,const std::unordered_map<std::string
      auto resource=resources.find(embedded_name);
      if(resource==resources.end()){error="embedded text resource '"+embedded_name+"' was not loaded";return false;}
      if(op!="=="&&op!="="&&op!="!="){error="embedded text comparisons support only ==, =, and !=";return false;}
-     if(lhs.empty()||!((std::isalpha(static_cast<unsigned char>(lhs[0])||lhs[0]=='_'))||lhs[0]=='_')||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of an embedded text comparison must be a variable name";return false;}
+     if(lhs.empty()||!(std::isalpha(static_cast<unsigned char>(lhs[0]))||lhs[0]=='_')||lhs.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos){error="left operand of an embedded text comparison must be a variable name";return false;}
      auto found=strings.find(lhs);if(found==strings.end()){error="unknown string value '"+lhs+"'";return false;}
      const bool contains=embedded_text_contains(found->second,resource->second);
      result=op=="!="?!contains:contains;return true;
