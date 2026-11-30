@@ -105,7 +105,7 @@ ifit (age >= 18 andit score > 70) orit score == 100
 exec
 ```
 
-Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics.
+Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics. String equality comparisons use a variable on the left and a quoted string value on the right; use \`==\`, \`=\`, or \`!=\`. This is useful for input values, which are read as strings. For example, \`ifit answer == "y"\` and \`ifit serial == "9384531"\`. Quoted string values are not valid on the left side.
 
 Conditional bodies currently support output statements, function calls, nested conditionals, and an optional `elseit` fallback branch; other statements are not implemented yet.
 
