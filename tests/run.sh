@@ -36,45 +36,45 @@ pass "string interpolation expands repeated string and numeric variables in inte
 
 
 cat > "$TMP/undef-value.shay" <<'EOF'
-brew missing = undef
+brew missing = ostat
 brew literal = "undef"
 insval/>missing
 instxt/>"Value: +_missing_+; literal: +_literal_+"
 EOF
 expected=$(printf 'undef\nValue: undef; literal: undef')
-out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter undef value"
-[ "$out" = "$expected" ] || fail "interpreter undef value output"
-"$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile undef value"
-out=$("$TMP/undef-value-app") || fail "run compiled undef value"
-[ "$out" = "$expected" ] || fail "compiled undef value output"
-pass "undef is a distinct value in interpreter and compiled programs"
+out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter ostat value"
+[ "$out" = "$expected" ] || fail "interpreter ostat value output"
+"$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile ostat value"
+out=$("$TMP/undef-value-app") || fail "run compiled ostat value"
+[ "$out" = "$expected" ] || fail "compiled ostat value output"
+pass "ostat is a distinct value in interpreter and compiled programs"
 
 cat > "$TMP/empty-input-undef.shay" <<'EOF'
 inpvarforw/>serial "Serial: "
-ifit serial == undef
-    instxt/>"Empty input is undef"
+ifit serial == ostat
+    instxt/>"Empty input is ostat"
 elseit
     instxt/>"Input was provided"
 exec
 EOF
-expected=$(printf 'Serial: Empty input is undef')
-out=$(printf '\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "interpreter empty input becomes undef"
-[ "$out" = "$expected" ] || { printf "DEBUG interpreter empty input: <%s> expected <%s>\\n" "$out" "$expected"; fail "interpreter empty input undef output"; }
+expected=$(printf 'Serial: Empty input is ostat')
+out=$(printf '\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "interpreter empty input becomes ostat"
+[ "$out" = "$expected" ] || { printf "DEBUG interpreter empty input: <%s> expected <%s>\\n" "$out" "$expected"; fail "interpreter empty input ostat output"; }
 out=$(printf '9384531\n' | "$SHAII" "$TMP/empty-input-undef.shay") || fail "interpreter nonempty input"
 [ "$out" = "$(printf 'Serial: Input was provided')" ] || fail "interpreter nonempty input remains defined"
-"$GSHAI" -o "$TMP/empty-input-undef-app" "$TMP/empty-input-undef.shay" || fail "compile empty input undef"
-out=$(printf '\n' | "$TMP/empty-input-undef-app") || fail "compiled empty input becomes undef"
-[ "$out" = "$expected" ] || fail "compiled empty input undef output"
+"$GSHAI" -o "$TMP/empty-input-undef-app" "$TMP/empty-input-undef.shay" || fail "compile empty input ostat"
+out=$(printf '\n' | "$TMP/empty-input-undef-app") || fail "compiled empty input becomes ostat"
+[ "$out" = "$expected" ] || fail "compiled empty input ostat output"
 out=$(printf '9384531\n' | "$TMP/empty-input-undef-app") || fail "compiled nonempty input"
 [ "$out" = "$(printf 'Serial: Input was provided')" ] || { printf "DEBUG compiled nonempty input: <%s> expected <%s>\n" "$out" "$(printf 'Serial: Input was provided')" >&2; fail "compiled nonempty input remains defined"; }
-pass "inpvarforw stores empty input as undef in interpreter and compiled programs"
+pass "inpvarforw stores empty input as ostat in interpreter and compiled programs"
 
 cat > "$TMP/literal-undef-input.shay" <<'EOF'
 inpvarforw/>serial "Serial: "
 ifit serial == "undef"
     instxt/>"Literal undef text"
 exec
-ifit serial != undef
+ifit serial != ostat
     instxt/>"Input is defined"
 exec
 EOF
