@@ -1244,9 +1244,18 @@ clsfor
 forlp ($regdec d = 0.5; d{2; d+ 0.5)
     insval/>d
 clsfor
+forlp ($regint down = 8; down}0; down- 2)
+    insval/>down
+clsfor
+forlp ($regint mult = 2; mult{10; mult* 2)
+    insval/>mult
+clsfor
+forlp ($regdec div = 8.0; div}1.0; div/ 2.0)
+    insval/>div
+clsfor
 insval/>height
 EOF
-expected=$(printf '1\n4\n7\n0.5\n1\n1.5\n1.5')
+expected=$(printf '1\n4\n7\n0.5\n1\n1.5\n8\n6\n4\n2\n2\n4\n8\n8\n4\n2\n1.5')
 out=$("$SHAII" "$TMP/forlp-numeric.shay") || fail "interpreter forlp and typed numeric declarations"
 [ "$out" = "$expected" ] || fail "interpreter forlp numeric results"
 "$GSHAI" -o "$TMP/forlp-numeric-app" "$TMP/forlp-numeric.shay" || fail "compile forlp and typed numeric declarations"
