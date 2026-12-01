@@ -642,6 +642,12 @@ void execute_file(const fs::path&input,Context&ctx){
     }
     break;
    }
+   case shay::StatementKind::ForLoop:{
+    NumberScope scope=ctx.numbers;std::string failure;
+    if(!execute_statements(std::vector<shay::Statement>{s},ctx,input,scope,failure))
+     diagnose(ctx,input,s.line,failure);
+    break;
+   }
    case shay::StatementKind::DoFunction:{
     NumberScope scope=ctx.numbers;std::string failure;
     shay::Statement call;call.name=s.name;
