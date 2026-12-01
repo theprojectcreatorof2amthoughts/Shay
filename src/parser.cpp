@@ -127,6 +127,52 @@ Program Parser::parse(){
    statement.body=std::move(tryProgram.statements);
    for(const auto&e:tryProgram.errors)program.errors.push_back(e);
    if(foundCatch){Parser catchParser(catchTokens,active_entries_);Program catchProgram=catchParser.parse();statement.else_body=std::move(catchProgram.statements);for(const auto&e:catchProgram.errors)program.errors.push_back(e);}
+  }else if(match(TokenKind::Identifier,"forlp")){
+   statement.kind=StatementKind::ForLoop;
+   valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
+   auto collect_header=[&](const std::string& delimiter){
+    std::string value;int depth=0;
+    while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline){
+     if(peek().kind==TokenKind::Symbol&&depth==0&&peek().text==delimiter)break;
+     if(peek().kind==TokenKind::Symbol&&peek().text=="(")++depth;
+     if(peek().kind==TokenKind::Symbol&&peek().text==")"){if(depth==0)break;--depth;}
+     value+=peek().text;++current_;
+    }
+    return value;
+   };
+   if(valid)valid=consume(TokenKind::Symbol,"$",program.errors,"forlp initialization must declare its counter with $regint or $regdec");
+   if(valid&&match(TokenKind::Identifier,"regint"))statement.type_annotation="integer";
+   else if(valid&&match(TokenKind::Identifier,"regdec"))statement.type_annotation="decimal";
+   else if(valid){error(program.errors,"forlp counter must use $regint or $regdec");valid=false;}
+   if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected a loop counter name");
+   if(valid)statement.name=previous().text;
+   if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after loop counter name");
+   if(valid)statement.value=collect_header(";");
+   if(valid&&statement.value.empty()){error(program.errors,"forlp initialization requires a starting value");valid=false;}
+   if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp initialization");
+   if(valid)statement.condition=collect_header(";");
+   if(valid&&statement.condition.empty()){error(program.errors,"forlp requires a condition");valid=false;}
+   if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp condition");
+   if(valid)statement.update=collect_header(")");
+   if(valid&&statement.update.empty()){error(program.errors,"forlp requires an update operation");valid=false;}
+   if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after forlp header");
+   if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"expected a newline after forlp header");valid=false;}
+   if(peek().kind==TokenKind::Newline)++current_;
+   std::vector<Token> bodyTokens;bool foundClose=false;int loopDepth=1;
+   while(!atEnd()){
+    if(keyword(peek(),"forlp")){++loopDepth;bodyTokens.push_back(peek());++current_;continue;}
+    if(keyword(peek(),"clsfor")){
+     --loopDepth;
+     if(loopDepth==0){foundClose=true;++current_;if(peek().kind==TokenKind::Newline)++current_;skipCurrentLine=false;break;}
+     bodyTokens.push_back(peek());++current_;continue;
+    }
+    bodyTokens.push_back(peek());++current_;
+   }
+   if(!foundClose){error(program.errors,"expected 'clsfor' to close forlp");valid=false;}
+   bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+   Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
+   statement.body=std::move(nestedProgram.statements);
+   for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
   }else if(match(TokenKind::Identifier,"ifit")){
    statement.kind=StatementKind::If;
    while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){const bool direct_right_side=previous().kind==TokenKind::Symbol&&(previous().text=="=="||previous().text=="="||previous().text=="!=");const bool embedded_right_side=current_>=3&&tokens_[current_-1].kind==TokenKind::Symbol&&tokens_[current_-1].text=="["&&tokens_[current_-2].kind==TokenKind::Symbol&&tokens_[current_-2].text=="{"&&tokens_[current_-3].kind==TokenKind::Symbol&&(tokens_[current_-3].text=="=="||tokens_[current_-3].text=="="||tokens_[current_-3].text=="!=");if(!direct_right_side&&!embedded_right_side){error(program.errors,"quoted string values must appear on the right side of ==, =, or !=");valid=false;}statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
@@ -334,6 +380,18 @@ Program Parser::parse(){
    statement.kind=StatementKind::DoFunction;
    valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after 'dofunc'");
    if(valid)statement.name=previous().text;
+  }else if(peek().kind==TokenKind::Symbol&&peek().text=="$"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&(tokens_[current_+1].text=="regint"||tokens_[current_+1].text=="regdec")){
+   ++current_;const std::string numeric_kind=peek().text;++current_;
+   statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
+   valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
+   if(valid)statement.name=previous().text;
+   if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after numeric variable name");
+   if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
+   if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
+   if(valid){
+    const std::string actual=statement.value.find('.')==std::string::npos?"integer":"decimal";
+    if(actual!=statement.type_annotation){error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+actual);valid=false;}
+   }
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;
    valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after 'brew'");
