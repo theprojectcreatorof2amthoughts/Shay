@@ -113,6 +113,7 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    break;
   case shay::StatementKind::ForLoop:{
    auto loopLocals=locals;loopLocals.insert(s.name);
+   collect_expression_uses(s.value,ctx,loopLocals,used);
    collect_expression_uses(s.condition,ctx,loopLocals,used);
    collect_expression_uses(s.update.substr(s.name.size()+1),ctx,loopLocals,used);
    for(const auto&child:s.body)collect_statement_uses(child,ctx,loopLocals,used);
@@ -166,6 +167,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
     locals.insert(s.name);
    }else if(s.kind==shay::StatementKind::ForLoop){
     auto loopLocals=locals;loopLocals.insert(s.name);
+    validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
     validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
     validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
     validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
@@ -321,6 +323,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
   }else if(s.kind==shay::StatementKind::ForLoop){
    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; forlp is not allowed");continue;}
    std::unordered_set<std::string> loop_locals{s.name};
+   validate_expression_names(ctx,input,s.line,s.value,loop_locals,"forlp initialization");
    validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
    validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
    validate_body(ctx,input,s.body,loop_locals,"forlp block");
