@@ -186,6 +186,14 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
  for(const auto&s:statements){
   if(ctx.exit_requested||(return_flow&&return_flow->returned))break;
   switch(s.kind){
+   case shay::StatementKind::Declare:{
+    if(s.type_annotation!="integer"&&s.type_annotation!="decimal"){failure="only typed numeric declarations are supported inside function bodies";success=false;break;}
+    double value=0;std::string error;
+    if(!evaluate(s.value,scope,value,error)){failure="invalid numeric initializer for '"+s.name+"': "+error;success=false;break;}
+    if(s.type_annotation=="integer"&&std::floor(value)!=value){failure="type mismatch for '"+s.name+"': expected integer, got decimal";success=false;break;}
+    scope[s.name]=value;ctx.numbers[s.name]=value;ctx.values[s.name]=number_text(value);
+    break;
+   }
    case shay::StatementKind::MarkFailure:
     if(ctx.active_functions.empty()||ctx.active_functions.back()!=s.name){
      failure="!#"+s.name+" can only mark the currently executing function";
