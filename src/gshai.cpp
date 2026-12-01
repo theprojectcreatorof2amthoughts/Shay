@@ -433,8 +433,6 @@ std::string cpp_condition(const std::string&raw,const std::vector<std::pair<std:
   return s.substr(first,last-first);
  };
  std::string condition=trim(raw);
-  std::replace(condition.begin(),condition.end(),'{','<');
-  std::replace(condition.begin(),condition.end(),'}','>');
  if(condition.rfind("!#",0)==0)return "shay_failed("+cpp_string(trim(condition.substr(2)))+")";
  auto wraps=[](const std::string&s){
   if(s.size()<2||s.front()!='('||s.back()!=')')return false;
