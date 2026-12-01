@@ -279,7 +279,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
   if(s.kind==shay::StatementKind::LogFileExtension){if(!s.dynamic_value)ctx.log_file_extension=s.value;ctx.log_file_extension_set=true;ctx.statements.push_back(s);continue;}
   if(s.kind==shay::StatementKind::LogFileName){if(!s.dynamic_value)ctx.log_file_name=s.value;ctx.log_file_name_set=true;ctx.statements.push_back(s);continue;}
   if(s.kind==shay::StatementKind::Declare){
-   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'brew' is not allowed");continue;}
+   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; variable declarations are not allowed");continue;}
    if(!ctx.variables.insert(s.name).second){diagnose(ctx,input,s.line,"variable '"+s.name+"' is already declared");continue;}
    ctx.variable_declarations.emplace_back(input,s);
   }else if(s.kind==shay::StatementKind::InputVariable){
