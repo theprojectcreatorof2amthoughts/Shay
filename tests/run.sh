@@ -675,7 +675,7 @@ test ! -e "$TMP/must-not-exist" || fail "compiler emitted output despite preflig
 pass "gshai preflight reports multiple semantic errors and blocks output"
 
 cat > "$TMP/source-location.shay" <<'EOF'
-brew first = 10
+$regint first = 10
 insval/>missing_value
 EOF
 if "$GSHAI" -o "$TMP/source-location-app" "$TMP/source-location.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted invalid source-location test"; fi
@@ -730,8 +730,8 @@ pass "compiler generates ifit and instxt inside void functions"
 
 
 cat > "$TMP/logical-conditions.shay" <<'EOF'
-brew x = 20
-brew y = 10
+$regint x = 20
+$regint y = 10
 $regint z = 5
 brew invalid_number = "not numeric"
 ifit x > y andit y > z
