@@ -400,8 +400,8 @@ Program Parser::parse(){
     if(!consume(TokenKind::Identifier,"",program.errors,"expected a type name after ':'"))valid=false;
     else{
      statement.type_annotation=previous().text;
-     if(statement.type_annotation!="number"&&statement.type_annotation!="string"&&statement.type_annotation!="boolean"){
-      error(program.errors,"unknown type '"+statement.type_annotation+"'; expected number, string, or boolean");valid=false;
+     if(statement.type_annotation!="string"&&statement.type_annotation!="boolean"){
+      error(program.errors,"unknown type '"+statement.type_annotation+"'; expected string or boolean");valid=false;
      }
     }
    }
@@ -460,6 +460,9 @@ Program Parser::parse(){
     else if(match(TokenKind::Number)||match(TokenKind::Identifier,"true")||match(TokenKind::Identifier,"false"))statement.value=previous().text;
     else if(match(TokenKind::Symbol,"-")){if(match(TokenKind::Number))statement.value="-"+previous().text;else{error(program.errors,"expected digits after unary '-'");valid=false;}}
     else{error(program.errors,"expected a string, number, or boolean literal");valid=false;}
+   }
+   if(valid&&statement.type_annotation.empty()&&!statement.list_value&&!statement.map_value&&!statement.set_value&&!statement.value.empty()&&statement.value.front()!=static_cast<char>(1)&&statement.value.front()!=static_cast<char>(2)&&statement.value!="true"&&statement.value!="false"){
+    error(program.errors,"brew cannot declare numeric values; use $regint or $regdec");valid=false;
    }
    if(valid&&!statement.type_annotation.empty()){
     if(statement.list_value||statement.map_value||statement.set_value){error(program.errors,"scalar type annotations cannot be applied to list, map, or set literals");valid=false;}
