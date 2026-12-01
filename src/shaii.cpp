@@ -365,6 +365,42 @@ auto set=ctx.sets.find(name);
     if(!nestedOk&&!ctx.exit_requested){failure=nestedFailure;success=false;}
     break;
    }
+   case shay::StatementKind::ForLoop:{
+    double initial=0;std::string error;
+    if(!evaluate(s.value,scope,initial,error)){failure="invalid forlp initialization: "+error;success=false;break;}
+    const bool integer=s.type_annotation=="integer";
+    if(integer&&std::floor(initial)!=initial){failure="forlp $regint counter '"+s.name+"' requires an integer value";success=false;break;}
+    scope[s.name]=initial;ctx.numbers[s.name]=initial;ctx.values[s.name]=number_text(initial);
+    const std::string update=s.update;
+    if(update.rfind(s.name,0)!=0||update.size()<=s.name.size()){failure="invalid forlp update operation '"+update+"'";success=false;break;}
+    const char operation=update[s.name.size()];
+    if(operation!='+'&&operation!='-'&&operation!='*'&&operation!='/'){failure="forlp update must use +, -, *, or /";success=false;break;}
+    const std::string operand=update.substr(s.name.size()+1);
+    if(operand.empty()){failure="forlp update operation requires a value";success=false;break;}
+    std::string condition=s.condition;
+    std::replace(condition.begin(),condition.end(),'{','<');
+    std::replace(condition.begin(),condition.end(),'}','>');
+    std::size_t iterations=0;
+    while(true){
+     bool keepGoing=false;
+     if(!evaluate_condition(condition,scope,ctx,{},keepGoing,error)){failure="invalid forlp condition: "+error;success=false;break;}
+     if(!keepGoing)break;
+     if(++iterations>10000000){failure="forlp exceeded the 10000000-iteration safety limit";success=false;break;}
+     std::string nestedFailure;
+     if(!execute_statements(s.body,ctx,file,scope,nestedFailure,return_flow)){
+      if(!ctx.exit_requested&&!(return_flow&&return_flow->returned)){failure=nestedFailure;success=false;}
+      break;
+     }
+     if(ctx.exit_requested||(return_flow&&return_flow->returned))break;
+     double right=0;
+     if(!evaluate(operand,scope,right,error)){failure="invalid forlp update value: "+error;success=false;break;}
+     double next=scope[s.name];
+     if(operation=='+')next+=right;else if(operation=='-')next-=right;else if(operation=='*')next*=right;else if(right==0.0){failure="division by zero in forlp update";success=false;break;}else next/=right;
+     if(integer){if(std::floor(next)!=next){failure="forlp $regint counter '"+s.name+"' cannot hold a decimal result";success=false;break;}next=std::trunc(next);}
+     scope[s.name]=next;ctx.numbers[s.name]=next;ctx.values[s.name]=number_text(next);
+    }
+    break;
+   }
    case shay::StatementKind::OutputCall:
     if(!call_function(s,ctx,file,scope)){failure=ctx.failures[s.name];success=false;}
     break;
