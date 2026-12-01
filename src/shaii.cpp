@@ -125,12 +125,11 @@ bool append_log(const Context&ctx,const std::string&message){
  return static_cast<bool>(stream);
 }
 bool evaluate_condition(const std::string&source,const NumberScope&scope,Context&ctx,const std::unordered_map<std::string,std::string>&resources,bool&result,std::string&error){
- std::string normalized=condition;
+ auto trim=[](const std::string&value){const auto first=value.find_first_not_of(" \t\r\n");if(first==std::string::npos)return std::string();const auto last=value.find_last_not_of(" \t\r\n");return value.substr(first,last-first+1);};
+ std::string normalized=source;
  std::replace(normalized.begin(),normalized.end(),'{','<');
  std::replace(normalized.begin(),normalized.end(),'}','>');
- condition=normalized;
- auto trim=[](const std::string&value){const auto first=value.find_first_not_of(" \t\r\n");if(first==std::string::npos)return std::string();const auto last=value.find_last_not_of(" \t\r\n");return value.substr(first,last-first+1);};
- const std::string condition=trim(source);
+ const std::string condition=trim(normalized);
  if(condition.rfind("!#",0)==0){
   const std::string name=trim(condition.substr(2));
   if(name.empty()){error="expected a function name after '!#'";return false;}
