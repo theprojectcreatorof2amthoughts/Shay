@@ -526,7 +526,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
   switch(s.kind){
    case shay::StatementKind::Declare:
      if(s.type_annotation=="integer"||s.type_annotation=="decimal")
-      out<<indent<<"values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
+      out<<indent<<"values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
      break;
     case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
@@ -626,9 +626,11 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     const std::string tail=s.update.substr(s.name.size());
     const char operation=tail.empty()?'?':tail.front();
     const std::string operand=tail.size()>1?tail.substr(1):"0";
-    const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
-    out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
-    out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
+    const std::string left="shay_number(values,"+cpp_string(s.name)+")";
+     const std::string right=cpp_expression(operand);
+     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+    out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
+    out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
     emit_body(out,s.body,ctx,indent+"  ",function_name);
     out<<indent<<" }\n"<<indent<<"}\n";break;
    }
@@ -676,7 +678,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -699,6 +701,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
         "static std::string shay_format_number(double value){std::ostringstream out;out<<std::setprecision(15)<<value;return out.str();}\n"
+        "static double shay_require_integer(double value,const std::string& name){if(std::floor(value)!=value)throw std::runtime_error(\"integer variable '\"+name+\"' cannot hold a decimal value\");return value;}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
        "static bool shay_embedded_contains(const std::string& value,const std::string& contents){std::istringstream input(contents);std::string line;while(std::getline(input,line)){if(!line.empty()&&line.back()=='\\r')line.pop_back();if(!line.empty()&&line==value)return true;}return false;}\n"
 
@@ -801,9 +804,11 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
      const std::string tail=s.update.substr(s.name.size());
      const char operation=tail.empty()?'?':tail.front();
      const std::string operand=tail.size()>1?tail.substr(1):"0";
-     const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
-     out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
-     out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
+     const std::string left="shay_number(values,"+cpp_string(s.name)+")";
+     const std::string right=cpp_expression(operand);
+     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+     out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
+     out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
      emit_body(out,s.body,ctx,"   ");
      out<<"  }\n }\n";break;
     }
