@@ -191,7 +191,7 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     double value=0;std::string error;
     if(!evaluate(s.value,scope,value,error)){failure="invalid numeric initializer for '"+s.name+"': "+error;success=false;break;}
     if(s.type_annotation=="integer"&&std::floor(value)!=value){failure="type mismatch for '"+s.name+"': expected integer, got decimal";success=false;break;}
-    scope[s.name]=value;ctx.numbers[s.name]=value;ctx.values[s.name]=number_text(value);
+    scope[s.name]=value;if(ctx.active_functions.empty())ctx.numbers[s.name]=value;ctx.values[s.name]=number_text(value);
     break;
    }
    case shay::StatementKind::MarkFailure:
@@ -379,7 +379,7 @@ auto set=ctx.sets.find(name);
     if(!evaluate(s.value,scope,initial,error)){failure="invalid forlp initialization: "+error;success=false;break;}
     const bool integer=s.type_annotation=="integer";
     if(integer&&std::floor(initial)!=initial){failure="forlp $regint counter '"+s.name+"' requires an integer value";success=false;break;}
-    scope[s.name]=initial;ctx.numbers[s.name]=initial;ctx.values[s.name]=number_text(initial);
+    scope[s.name]=initial;if(ctx.active_functions.empty())ctx.numbers[s.name]=initial;ctx.values[s.name]=number_text(initial);
     const std::string update=s.update;
     if(update.rfind(s.name,0)!=0||update.size()<=s.name.size()){failure="invalid forlp update operation '"+update+"'";success=false;break;}
     const char operation=update[s.name.size()];
@@ -406,7 +406,7 @@ auto set=ctx.sets.find(name);
      double next=scope[s.name];
      if(operation=='+')next+=right;else if(operation=='-')next-=right;else if(operation=='*')next*=right;else if(right==0.0){failure="division by zero in forlp update";success=false;break;}else next/=right;
      if(integer){if(std::floor(next)!=next){failure="forlp $regint counter '"+s.name+"' cannot hold a decimal result";success=false;break;}next=std::trunc(next);}
-     scope[s.name]=next;ctx.numbers[s.name]=next;ctx.values[s.name]=number_text(next);
+     scope[s.name]=next;if(ctx.active_functions.empty())ctx.numbers[s.name]=next;ctx.values[s.name]=number_text(next);
     }
     break;
    }
