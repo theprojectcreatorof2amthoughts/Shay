@@ -163,7 +163,7 @@ Program Parser::parse(){
    if(valid)statement.value=collect_header(";");
    if(valid&&statement.value.empty()){error(program.errors,"forlp initialization requires a starting value");valid=false;}
    if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
-    error(program.errors,"type mismatch for forlp counter '"+statement.name+"': expected "+statement.type_annotation);valid=false;
+    error(program.errors,"type mismatch for forlp counter '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
    }
    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp initialization");
    if(valid)statement.condition=collect_header(";");
@@ -171,6 +171,12 @@ Program Parser::parse(){
    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp condition");
    if(valid)statement.update=collect_header(")");
    if(valid&&statement.update.empty()){error(program.errors,"forlp requires an update operation");valid=false;}
+   if(valid){
+    const std::string tail=statement.update.rfind(statement.name,0)==0?statement.update.substr(statement.name.size()):std::string();
+    if(tail.size()<2||(tail[0]!='+'&&tail[0]!='-'&&tail[0]!='*'&&tail[0]!='/')){
+     error(program.errors,"forlp update must be '<counter><operator><value>' using +, -, *, or /");valid=false;
+    }
+   }
    if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after forlp header");
    if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"expected a newline after forlp header");valid=false;}
    if(peek().kind==TokenKind::Newline)++current_;
@@ -405,7 +411,7 @@ Program Parser::parse(){
    if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
    if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
    if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
-    error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation);valid=false;
+    error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
    }
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;
