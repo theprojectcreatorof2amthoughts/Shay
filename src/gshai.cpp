@@ -507,7 +507,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
   switch(s.kind){
    case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
-    out<<indent<<"{ std::string shay_entered_input; std::cin.clear(); std::getline(std::cin, shay_entered_input); values["<<cpp_string(s.name)<<"]=shay_entered_input.empty()?std::string(1,static_cast<char>(2)):std::move(shay_entered_input); }\n";break;
+    out<<indent<<"{ std::string shay_entered_input=shay_read_line(); values["<<cpp_string(s.name)<<"]=shay_entered_input.empty()?std::string(1,static_cast<char>(2)):std::move(shay_entered_input); }\n";break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
@@ -665,6 +665,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
+       "static std::string shay_read_line(){std::string value;for(;;){int ch=std::fgetc(stdin);if(ch==EOF||ch=='\\n')break;if(ch!='\\r')value.push_back(static_cast<char>(ch));}return value;}\\n"
        "static bool shay_is_undef(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);return it!=values.end()&&it->second.size()==1&&static_cast<unsigned char>(it->second[0])==2;}\n"
        "static bool shay_embedded_contains(const std::string& value,const std::string& contents){std::istringstream input(contents);std::string line;while(std::getline(input,line)){if(!line.empty()&&line.back()=='\\r')line.pop_back();if(!line.empty()&&line==value)return true;}return false;}\n"
 
@@ -732,7 +733,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
   switch(s.kind){
    case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<" shay_runtime_write("<<cpp_string(s.value)<<");\n";
-    out<<" { std::string shay_entered_input; std::cin.clear(); std::getline(std::cin, shay_entered_input); values["<<cpp_string(s.name)<<"]=shay_entered_input.empty()?std::string(1,static_cast<char>(2)):std::move(shay_entered_input); }\n";break;
+    out<<" { std::string shay_entered_input=shay_read_line(); values["<<cpp_string(s.name)<<"]=shay_entered_input.empty()?std::string(1,static_cast<char>(2)):std::move(shay_entered_input); }\n";break;
    case shay::StatementKind::LogFileExtension:
     if(s.dynamic_value)out<<" { auto it=values.find("<<cpp_string(s.name)<<"); if(it==values.end())throw std::runtime_error(std::string("<<cpp_string("unknown log extension variable '")<<")+"<<cpp_string(s.name)<<"+"<<cpp_string("'")<<"); shay_log_extension=it->second; }\n";
     else out<<" shay_log_extension="<<cpp_string(s.value)<<";\n";
