@@ -21,6 +21,19 @@ void Parser::skipLine(){while(!atEnd()&&peek().kind!=TokenKind::Newline)++curren
 void Parser::error(std::vector<ParseError>&errors,const std::string&message){errors.push_back({peek().line,peek().column,message});}
 bool Parser::consume(TokenKind kind,const std::string&text,std::vector<ParseError>&errors,const std::string&message){if(match(kind,text))return true;error(errors,message);return false;}
 namespace {
+bool numeric_literal(const std::string&value,bool decimal){
+ if(value.empty())return false;
+ std::size_t at=value.front()=='-'?1:0;
+ if(at==value.size())return false;
+ bool digit=false,dot=false;
+ for(;at<value.size();++at){
+  const char ch=value[at];
+  if(ch>='0'&&ch<='9'){digit=true;continue;}
+  if(decimal&&ch=='.'&&!dot){dot=true;continue;}
+  return false;
+ }
+ return digit&&(!decimal||dot);
+}
 bool expression_token(const Token&t){
  if(t.kind==TokenKind::Identifier||t.kind==TokenKind::Number)return true;
  return t.kind==TokenKind::Symbol&&(t.text=="+"||t.text=="-"||t.text=="*"||t.text=="/"||t.text=="("||t.text==")");
@@ -149,6 +162,9 @@ Program Parser::parse(){
    if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after loop counter name");
    if(valid)statement.value=collect_header(";");
    if(valid&&statement.value.empty()){error(program.errors,"forlp initialization requires a starting value");valid=false;}
+   if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
+    error(program.errors,"type mismatch for forlp counter '"+statement.name+"': expected "+statement.type_annotation);valid=false;
+   }
    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp initialization");
    if(valid)statement.condition=collect_header(";");
    if(valid&&statement.condition.empty()){error(program.errors,"forlp requires a condition");valid=false;}
@@ -388,9 +404,8 @@ Program Parser::parse(){
    if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after numeric variable name");
    if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
    if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
-   if(valid){
-    const std::string actual=statement.value.find('.')==std::string::npos?"integer":"decimal";
-    if(actual!=statement.type_annotation){error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+actual);valid=false;}
+   if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
+    error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation);valid=false;
    }
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;
