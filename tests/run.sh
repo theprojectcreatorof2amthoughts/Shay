@@ -512,6 +512,45 @@ printf '%s\n' "$out" | grep -q '30' || fail "compiled function addition"
 printf '%s\n' "$out" | grep -q '36' || fail "compiled function multiplication"
 pass "compiler generates callable native functions"
 
+# isemp is Shay's explicit no-return function type for both $declr and $declrmthd.
+cat > "$TMP/isemp-functions.shaii" <<'EOF'
+$declr quiet_function() isemp
+    instxt/>"Function isemp works"
+finish
+
+$classfunc !quiet_class
+    $declrmthd quiet_method isemp
+        instxt/>"Method isemp works"
+    finish
+finish
+EOF
+cat > "$TMP/isemp-main.shay" <<'EOF'
+$shaiiport [isemp-functions.shaii]
+dofunc quiet_function
+$doclass !quiet_class
+EOF
+expected=$(printf 'Function isemp works\nMethod isemp works')
+out=$("$SHAII" "$TMP/isemp-main.shay") || fail "interpreter isemp functions and methods"
+[ "$out" = "$expected" ] || fail "interpreter isemp output"
+"$GSHAI" -o "$TMP/isemp-app" "$TMP/isemp-main.shay" || fail "compile isemp functions and methods"
+out=$("$TMP/isemp-app") || fail "run compiled isemp functions and methods"
+[ "$out" = "$expected" ] || fail "compiled isemp output"
+pass "isemp explicitly declares no-return functions and methods in interpreter and compiler"
+
+cat > "$TMP/isemp-invalid.shaii" <<'EOF'
+$declr invalid_function() isemp
+    forw 42
+finish
+EOF
+cat > "$TMP/isemp-invalid-main.shay" <<'EOF'
+$shaiiport [isemp-invalid.shaii]
+EOF
+if "$SHAII" --check "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a return value from an isemp function"; fi
+grep -q "declared isemp but contains 'forw'" "$TMP/err" || fail "interpreter isemp return-value diagnostic"
+if "$GSHAI" -o "$TMP/isemp-invalid-app" "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a return value from an isemp function"; fi
+grep -q "declared isemp but contains 'forw'" "$TMP/err" || fail "compiler isemp return-value diagnostic"
+pass "isemp functions reject explicit return values"
+
 cat > "$TMP/missing-finish.shay" <<'EOF'
 $declr broken(x)
     forw x + 1
