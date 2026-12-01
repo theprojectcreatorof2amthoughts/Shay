@@ -101,7 +101,18 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    for(const auto&nested:s.else_body)collect_statement_uses(nested,ctx,catchLocals,used);
    break;
   }
-  case shay::StatementKind::MapSet:
+     case shay::StatementKind::ForLoop:{
+    std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
+    const std::string tail=s.update.substr(s.name.size());
+    const char operation=tail.empty()?'?':tail.front();
+    const std::string operand=tail.size()>1?tail.substr(1):"0";
+    const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
+    out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
+    out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
+    emit_body(out,s.body,ctx,"   ");
+    out<<"  }\n }\n";break;
+   }
+case shay::StatementKind::MapSet:
   case shay::StatementKind::MapRemove:
   case shay::StatementKind::SetAdd:
   case shay::StatementKind::SetRemove:
@@ -594,7 +605,18 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"}";
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
     out<<"\n";break;
-   case shay::StatementKind::OutputCall:{
+      case shay::StatementKind::ForLoop:{
+    std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
+    const std::string tail=s.update.substr(s.name.size());
+    const char operation=tail.empty()?'?':tail.front();
+    const std::string operand=tail.size()>1?tail.substr(1):"0";
+    const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
+    out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
+    out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
+    emit_body(out,s.body,ctx,indent+"  ",function_name);
+    out<<indent<<" }\n"<<indent<<"}\n";break;
+   }
+case shay::StatementKind::OutputCall:{
     auto fn=ctx.functions.find(s.name);
     if(fn==ctx.functions.end())break;
     out<<indent<<"shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<");\n";
@@ -660,6 +682,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static thread_local std::string* shay_ui_capture=nullptr;\n"
        "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
+        "static std::string shay_format_number(double value){std::ostringstream out;out<<std::setprecision(15)<<value;return out.str();}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
        "static bool shay_embedded_contains(const std::string& value,const std::string& contents){std::istringstream input(contents);std::string line;while(std::getline(input,line)){if(!line.empty()&&line.back()=='\\r')line.pop_back();if(!line.empty()&&line==value)return true;}return false;}\n"
 
