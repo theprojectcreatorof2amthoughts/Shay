@@ -239,7 +239,8 @@ Program Parser::parse(){
      Statement method;method.kind=StatementKind::DeclareMethod;method.line=previous().line;
      if(!consume(TokenKind::Identifier,"",program.errors,"expected a method name after '$declrmthd'")){valid=false;break;}
      method.name=previous().text;
-     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline after method declaration");valid=false;break;}
+     method.is_empty=match(TokenKind::Identifier,"isemp");
+     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after method declaration");valid=false;break;}
      ++current_;while(match(TokenKind::Newline)){}
      std::vector<Token> methodTokens;bool foundMethodFinish=false;int methodIfDepth=0;
      while(!atEnd()){
@@ -260,6 +261,8 @@ Program Parser::parse(){
       return false;
      };
      method.has_return=method_has_return(method.body);
+     if(method.is_empty&&method.has_return)
+      program.errors.push_back({method.line,1,"method '"+method.name+"' is declared isemp but contains 'forw'"});
      for(const auto&e:methodProgram.errors)program.errors.push_back(e);
      statement.body.push_back(std::move(method));
      if(peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after method 'finish'");valid=false;break;}
@@ -290,7 +293,8 @@ Program Parser::parse(){
      break;
     }
     if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after function parameters");
-    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline after function declaration");valid=false;}
+    if(valid)statement.is_empty=match(TokenKind::Identifier,"isemp");
+    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
     if(peek().kind==TokenKind::Newline)++current_;
     while(match(TokenKind::Newline)){}
     if(valid&&match(TokenKind::Identifier,"forw")){
@@ -320,6 +324,8 @@ Program Parser::parse(){
       return false;
      };
      statement.has_return=has_return(statement.body);
+     if(statement.is_empty&&statement.has_return)
+      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
      for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
     }
     if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
