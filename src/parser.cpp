@@ -162,9 +162,6 @@ Program Parser::parse(){
    if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after loop counter name");
    if(valid)statement.value=collect_header(";");
    if(valid&&statement.value.empty()){error(program.errors,"forlp initialization requires a starting value");valid=false;}
-   if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
-    error(program.errors,"type mismatch for forlp counter '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
-   }
    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp initialization");
    if(valid)statement.condition=collect_header(";");
    if(valid&&statement.condition.empty()){error(program.errors,"forlp requires a condition");valid=false;}
