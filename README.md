@@ -98,7 +98,7 @@ $regint age = 20
 $regdec height = 1.75
 ```
 
-A C-style counting loop uses three semicolon-separated header sections and closes with `clsfor`. In loop conditions, `{` means less-than and `}` means greater-than. The update can use `+`, `-`, `*`, or `/`.
+A counting loop uses three semicolon-separated header sections and closes with `clsfor`. In loop conditions, `{` means less-than and `}` means greater-than. The update can use `+`, `-`, `*`, or `/`.
 
 ```shay
 $regint step = 3
