@@ -325,7 +325,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
    validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
    validate_body(ctx,input,s.body,loop_locals,"forlp block");
   }else if(s.kind==shay::StatementKind::If){
-   validate_condition_names
+   validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
    validate_body(ctx,input,s.else_body,{},"elseit block");
   }else if(s.kind==shay::StatementKind::OutputValue){
