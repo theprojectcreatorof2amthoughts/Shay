@@ -610,7 +610,7 @@ void execute_file(const fs::path&input,Context&ctx){
     break;
    }
    case shay::StatementKind::Declare:{
-    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'brew' is not allowed");break;}
+    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; variable declarations are not allowed");break;}
     ctx.lists.erase(s.name);ctx.maps.erase(s.name);ctx.sets.erase(s.name);
     if(s.map_value){ctx.values.erase(s.name);ctx.numbers.erase(s.name);ctx.maps[s.name]=s.map_items;}
     else if(s.set_value){ctx.values.erase(s.name);ctx.numbers.erase(s.name);std::vector<std::string> unique;for(const auto&item:s.list_items)if(std::find(unique.begin(),unique.end(),item)==unique.end())unique.push_back(item);ctx.sets[s.name]=std::move(unique);}
