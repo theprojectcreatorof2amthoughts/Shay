@@ -419,7 +419,7 @@ printf '%s\n' "$out" | grep -q 'External library loaded' || fail "compiler exter
 pass "compiler resolves quoted external library imports"
 
 cat > "$TMP/bad.shaz" <<'EOF'
-brew forbidden = 7
+brew forbidden = "seven"
 EOF
 if "$SHAII" --check "$TMP/bad.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "Zeccurs variable restriction"; fi
 grep -q 'variable-free' "$TMP/err" || fail "Zeccurs diagnostic"
