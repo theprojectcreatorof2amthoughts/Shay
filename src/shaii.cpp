@@ -32,7 +32,7 @@ namespace fs=std::filesystem;
 namespace {
 constexpr char StringMarker='\x01';
 constexpr char UndefinedMarker='\x02';
-std::string value_text(const std::string&value){return !value.empty()&&value.front()==UndefinedMarker?"undef":value;}
+std::string value_text(const std::string&value){return !value.empty()&&value.front()==UndefinedMarker?"ostat":value;}
 struct Diagnostic{fs::path file;std::size_t line;std::string message;};
 struct Context{
  std::unordered_map<std::string,std::string> values;
@@ -133,8 +133,8 @@ bool evaluate_condition(const std::string&source,const NumberScope&scope,Context
   if(result)ctx.handled_failures.insert(name);
   return true;
  }
- const auto undef_pos=condition.find("== undef");
- const auto not_undef_pos=condition.find("!= undef");
+ const auto undef_pos=condition.find("== ostat");
+ const auto not_undef_pos=condition.find("!= ostat");
  const auto comparison_pos=undef_pos!=std::string::npos?undef_pos:not_undef_pos;
  if(comparison_pos!=std::string::npos){
   const std::string variable=trim(condition.substr(0,comparison_pos));
