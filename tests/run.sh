@@ -21,7 +21,7 @@ pass "gshai compiler version"
 
 cat > "$TMP/string-interpolation.shay" <<'EOF'
 brew name = "Yamen"
-brew count = 3
+$regint count = 3
 instxt/>"Hello, +_name_+!"
 instxt/>"Count: +_count_+; again: +_name_+."
 instxt/>"Literal plus: + and literal underscore: _"
@@ -340,7 +340,7 @@ printf '%s\n' "$out" | grep -q '32' || fail "imported function returned the wron
 pass "imported functions can reference globals declared after their import"
 cat > "$TMP/lexer-parser.shay" <<'EOF'
 brew greeting = "Line 1\nLine 2"
-brew debt = -42
+$regint debt = -42
 instxt/>"Escaped quote: \"Shay\""
 insval/>greeting
 insval/>debt
@@ -560,8 +560,8 @@ grep -q "expected 'finish' to close the function" "$TMP/err" || fail "missing fi
 pass "function closing keyword is required"
 
 cat > "$TMP/conditionals.shay" <<'EOF'
-brew x = 20
-brew y = 10
+$regint x = 20
+$regint y = 10
 ifit x > y
     instxt/>"X is greater than Y"
 exec
@@ -656,8 +656,8 @@ grep -q "expected 'exec' to close the ifit block" "$TMP/err" || fail "missing ex
 pass "ifit requires exec terminator"
 
 cat > "$TMP/preflight-errors.shay" <<'EOF'
-brew first = 10
-brew first = 20
+$regint first = 10
+$regint first = 20
 insval/>missing_value
 ifit missing_condition > 0
     insval/>missing_inside_block
@@ -732,7 +732,7 @@ pass "compiler generates ifit and instxt inside void functions"
 cat > "$TMP/logical-conditions.shay" <<'EOF'
 brew x = 20
 brew y = 10
-brew z = 5
+$regint z = 5
 brew invalid_number = "not numeric"
 ifit x > y andit y > z
     instxt/>"AND works"
@@ -1220,7 +1220,7 @@ pass "map key lookup reports missing keys"
 
 
 cat > "$TMP/typed-values.shay" <<'EOF'
-brew age: number = -12
+$regint age = -12
 brew name: string = "Ada"
 brew enabled: boolean = true
 insval/>age
@@ -1228,18 +1228,45 @@ insval/>name
 insval/>enabled
 EOF
 expected=$(printf '%s\n' '-12' 'Ada' 'true')
-out=$("$SHAII" "$TMP/typed-values.shay") || fail "interpreter optional scalar types"
+out=$("$SHAII" "$TMP/typed-values.shay") || fail "interpreter regint and optional scalar types"
 [ "$out" = "$expected" ] || fail "interpreter typed scalar output"
-"$GSHAI" -o "$TMP/typed-values-app" "$TMP/typed-values.shay" || fail "compile optional scalar types"
+"$GSHAI" -o "$TMP/typed-values-app" "$TMP/typed-values.shay" || fail "compile regint and optional scalar types"
 out=$("$TMP/typed-values-app") || fail "run compiled optional scalar types"
 [ "$out" = "$expected" ] || fail "compiler typed scalar output"
-pass "optional number, string, and boolean annotations preserve runtime values"
+pass "regint, string, and boolean declarations preserve runtime values"
+
+cat > "$TMP/forlp-numeric.shay" <<'EOF'
+$regint u = 3
+$regdec height = 1.5
+forlp ($regint t = 1; t{10; t+ u)
+    insval/>t
+clsfor
+forlp ($regdec d = 0.5; d{2; d+ 0.5)
+    insval/>d
+clsfor
+insval/>height
+EOF
+expected=$(printf '1\n4\n7\n0.5\n1\n1.5\n1.5')
+out=$("$SHAII" "$TMP/forlp-numeric.shay") || fail "interpreter forlp and typed numeric declarations"
+[ "$out" = "$expected" ] || fail "interpreter forlp numeric results"
+"$GSHAI" -o "$TMP/forlp-numeric-app" "$TMP/forlp-numeric.shay" || fail "compile forlp and typed numeric declarations"
+out=$("$TMP/forlp-numeric-app") || fail "run compiled forlp numeric declarations"
+[ "$out" = "$expected" ] || fail "compiled forlp numeric results"
+pass "forlp executes integer and decimal counters consistently in interpreter and native compiler"
+
+cat > "$TMP/brew-numeric.shay" <<'EOF'
+brew count = 3
+EOF
+if "$SHAII" --check "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew accepted a numeric variable"; fi
+grep -q 'brew cannot declare numeric values; use \$regint or \$regdec' "$TMP/err" || fail "brew numeric restriction diagnostic"
+pass "brew leaves numeric declarations to regint and regdec"
+
 
 cat > "$TMP/type-mismatch.shay" <<'EOF'
-brew age: number = "twelve"
+$regint age = 12.5
 EOF
 if "$SHAII" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a typed initializer mismatch"; fi
-grep -q "type mismatch for 'age': expected number, got string" "$TMP/err" || fail "typed initializer mismatch diagnostic"
+grep -q "type mismatch for 'age': expected integer, got decimal" "$TMP/err" || fail "typed initializer mismatch diagnostic"
 if "$GSHAI" -o "$TMP/type-mismatch-app" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a typed initializer mismatch"; fi
 grep -q "type mismatch for 'age': expected number, got string" "$TMP/err" || fail "compiler typed initializer mismatch diagnostic"
 pass "interpreter and compiler reject incompatible typed initializers"
