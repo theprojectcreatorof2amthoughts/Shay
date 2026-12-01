@@ -1269,6 +1269,9 @@ EOF
 if "$SHAII" --check "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew accepted a numeric variable"; fi
 grep -q 'brew cannot declare numeric values; use \$regint or \$regdec' "$TMP/err" || fail "brew numeric restriction diagnostic"
 pass "brew leaves numeric declarations to regint and regdec"
+if "$GSHAI" -o "$TMP/brew-numeric-app" "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a numeric brew variable"; fi
+grep -q 'brew cannot declare numeric values; use \$regint or \$regdec' "$TMP/err" || fail "compiler brew numeric restriction diagnostic"
+pass "gshai rejects numeric brew declarations too"
 
 
 cat > "$TMP/type-mismatch.shay" <<'EOF'
