@@ -169,7 +169,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
     validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
     validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
     validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
-   }else s.kind==shay::StatementKind::If){
+   }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
    validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
    validate_body(ctx,file,s.else_body,locals,bodyLabel,function_name);
