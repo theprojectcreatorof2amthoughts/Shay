@@ -78,7 +78,7 @@ instxt/>"Hello, world!"
 brew username = "Alex"
 insval/>username
 
-brew age = 20
+$regint age = 20
 ifit age >= 18 andit notit age == 21
     instxt/>"Adult"
 elseit
@@ -87,6 +87,28 @@ exec
 ```
 
 The current implementation supports string output, literal variable declarations, line-based input with `inpvarforw/>name`, variable output, imported functions, numeric-returning functions, void functions with statement bodies, numeric comparisons, and logical condition operators (`andit`, `orit`, and `notit`). Parentheses group logical conditions, with precedence `notit` then `andit` then `orit`. It also supports `ifit` blocks inside functions, function calls, imports, duplicate-import protection, circular-import detection, and source-located diagnostics. A function may use `forw expression` for a numeric return, or contain statements followed by `finish` for a void function.
+
+### Numeric variables and counting loops
+
+Use `$regint` for integer variables and `$regdec` for decimal variables. `brew` remains for non-numeric values such as strings, lists, maps, and sets.
+
+```shay
+brew username = "Alex"
+$regint age = 20
+$regdec height = 1.75
+```
+
+A C-style counting loop uses three semicolon-separated header sections and closes with `clsfor`. In loop conditions, `{` means less-than and `}` means greater-than. The update can use `+`, `-`, `*`, or `/`.
+
+```shay
+$regint step = 3
+
+forlp ($regint count = 1; count{10; count+ step)
+    insval/>count
+clsfor
+```
+
+This prints `1`, `4`, and `7`.
 
 ### Read input into a variable
 
