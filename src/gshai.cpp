@@ -101,18 +101,7 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    for(const auto&nested:s.else_body)collect_statement_uses(nested,ctx,catchLocals,used);
    break;
   }
-     case shay::StatementKind::ForLoop:{
-    std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
-    const std::string tail=s.update.substr(s.name.size());
-    const char operation=tail.empty()?'?':tail.front();
-    const std::string operand=tail.size()>1?tail.substr(1):"0";
-    const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
-    out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
-    out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
-    emit_body(out,s.body,ctx,"   ");
-    out<<"  }\n }\n";break;
-   }
-case shay::StatementKind::MapSet:
+     case shay::StatementKind::MapSet:
   case shay::StatementKind::MapRemove:
   case shay::StatementKind::SetAdd:
   case shay::StatementKind::SetRemove:
@@ -122,6 +111,13 @@ case shay::StatementKind::MapSet:
   case shay::StatementKind::ReturnValue:
    collect_expression_uses(s.value,ctx,locals,used);
    break;
+  case shay::StatementKind::ForLoop:{
+   auto loopLocals=locals;loopLocals.insert(s.name);
+   collect_expression_uses(s.condition,ctx,loopLocals,used);
+   collect_expression_uses(s.update.substr(s.name.size()+1),ctx,loopLocals,used);
+   for(const auto&child:s.body)collect_statement_uses(child,ctx,loopLocals,used);
+   break;
+  }
   case shay::StatementKind::If:
    collect_expression_uses(s.condition,ctx,locals,used);
    for(const auto&child:s.body)collect_statement_uses(child,ctx,locals,used);
@@ -203,7 +199,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
 bool prepare_python_blocks(const std::string&source,std::string&prepared,const fs::path&file,BuildContext&ctx);
 void load_embedded_resources(std::vector<shay::Statement>&statements,const fs::path&source_file,BuildContext&ctx){
  for(auto&statement:statements){
-  if(statement.kind==shay::StatementKind::If){
+  if(statement.kind==shay::StatementKind::If||statement.kind==shay::StatementKind::ForLoop){
    for(const auto&resource_name:shay::detail::embedded_text_paths(statement.condition)){
     fs::path resource_path(resource_name);
     if(resource_path.is_relative())resource_path=source_file.parent_path()/resource_path;
@@ -314,8 +310,16 @@ void load_file(const fs::path&input,BuildContext&ctx){
   }else if(s.kind==shay::StatementKind::ExecuteClass){
    if(extension==".shaz")diagnose(ctx,input,s.line,"'$doclass' is not allowed in .shaz files");
    else if(!ctx.classes.count(s.name))diagnose(ctx,input,s.line,"unknown class '"+s.name+"'");
+  }else if(s.kind==shay::StatementKind::ForLoop){
+   if(!ctx.variables.insert(s.name).second)diagnose(ctx,input,s.line,"variable '"+s.name+"' is already declared");
+   shay::Statement loop_counter;loop_counter.kind=shay::StatementKind::Declare;loop_counter.name=s.name;loop_counter.value=s.value;loop_counter.type_annotation=s.type_annotation;
+   ctx.variable_declarations.emplace_back(input,loop_counter);
+   std::unordered_set<std::string> loop_locals{s.name};
+   validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
+   validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
+   validate_body(ctx,input,s.body,loop_locals,"forlp block");
   }else if(s.kind==shay::StatementKind::If){
-   validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
+   validate_condition_names
    validate_body(ctx,input,s.body,{},"ifit block");
    validate_body(ctx,input,s.else_body,{},"elseit block");
   }else if(s.kind==shay::StatementKind::OutputValue){
@@ -780,7 +784,18 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     }
     break;
    }
-   case shay::StatementKind::MapSet:
+   case shay::StatementKind::ForLoop:{
+     std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
+     const std::string tail=s.update.substr(s.name.size());
+     const char operation=tail.empty()?'?':tail.front();
+     const std::string operand=tail.size()>1?tail.substr(1):"0";
+     const std::string arithmetic="shay_number(values,"+cpp_string(s.name)+") "+std::string(1,operation)+" ("+cpp_expression(operand)+")";
+     out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
+     out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+arithmetic+")":arithmetic)<<")) {\n";
+     emit_body(out,s.body,ctx,"   ");
+     out<<"  }\n }\n";break;
+    }
+    case shay::StatementKind::MapSet:
    case shay::StatementKind::MapRemove:
    case shay::StatementKind::SetAdd:
    case shay::StatementKind::SetRemove:
