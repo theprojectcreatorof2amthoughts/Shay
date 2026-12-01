@@ -1280,7 +1280,7 @@ EOF
 if "$SHAII" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a typed initializer mismatch"; fi
 grep -q "type mismatch for 'age': expected integer, got decimal" "$TMP/err" || fail "typed initializer mismatch diagnostic"
 if "$GSHAI" -o "$TMP/type-mismatch-app" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a typed initializer mismatch"; fi
-grep -q "type mismatch for 'age': expected number, got string" "$TMP/err" || fail "compiler typed initializer mismatch diagnostic"
+grep -q "type mismatch for 'age': expected integer, got decimal" "$TMP/err" || fail "compiler typed initializer mismatch diagnostic"
 pass "interpreter and compiler reject incompatible typed initializers"
 
 
