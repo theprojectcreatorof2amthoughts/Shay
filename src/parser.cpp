@@ -380,6 +380,8 @@ Program Parser::parse(){
      statement.has_return=true;
      statement.value=collect_expression(tokens_,current_,"",valid);
      if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
+     if(statement.is_empty)
+      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
      if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
      while(match(TokenKind::Newline)){}
      if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
