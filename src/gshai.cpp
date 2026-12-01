@@ -493,7 +493,6 @@ std::string cpp_condition(const std::string&raw,const std::vector<std::pair<std:
     }
     const std::string cpp_op=op=="="?"==":op;
     return "("+cpp_expression(condition.substr(0,i))+" "+cpp_op+" "+cpp_expression(condition.substr(i+op.size()))+")";
-   }
   }
  }
  return cpp_expression(condition);
