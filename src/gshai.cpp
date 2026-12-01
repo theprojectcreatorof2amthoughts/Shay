@@ -311,9 +311,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
    if(extension==".shaz")diagnose(ctx,input,s.line,"'$doclass' is not allowed in .shaz files");
    else if(!ctx.classes.count(s.name))diagnose(ctx,input,s.line,"unknown class '"+s.name+"'");
   }else if(s.kind==shay::StatementKind::ForLoop){
-   if(!ctx.variables.insert(s.name).second)diagnose(ctx,input,s.line,"variable '"+s.name+"' is already declared");
-   shay::Statement loop_counter;loop_counter.kind=shay::StatementKind::Declare;loop_counter.name=s.name;loop_counter.value=s.value;loop_counter.type_annotation=s.type_annotation;
-   ctx.variable_declarations.emplace_back(input,loop_counter);
+   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; forlp is not allowed");continue;}
    std::unordered_set<std::string> loop_locals{s.name};
    validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
    validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
