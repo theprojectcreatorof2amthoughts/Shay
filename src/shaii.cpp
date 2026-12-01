@@ -9,6 +9,7 @@
 #include "runtime.h"
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #ifdef _WIN32
 #include <process.h>
