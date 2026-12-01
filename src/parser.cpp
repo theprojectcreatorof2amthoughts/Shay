@@ -236,7 +236,18 @@ Program Parser::parse(){
     for(const auto&e:elseProgram.errors)program.errors.push_back(e);
    }
   }else if(match(TokenKind::Symbol,"$")){
-   if(peek().kind==TokenKind::Identifier && is_active_entry_definition(peek().text)){
+   if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
+    const std::string numeric_kind=peek().text;++current_;
+    statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
+    valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
+    if(valid)statement.name=previous().text;
+    if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after numeric variable name");
+    if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
+    if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
+    if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
+     error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
+    }
+   }else if(peek().kind==TokenKind::Identifier && is_active_entry_definition(peek().text)){
     statement.kind=StatementKind::DoFunction;
     statement.name=peek().text;
     ++current_;
@@ -402,17 +413,6 @@ Program Parser::parse(){
    statement.kind=StatementKind::DoFunction;
    valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after 'dofunc'");
    if(valid)statement.name=previous().text;
-  }else if(peek().kind==TokenKind::Symbol&&peek().text=="$"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&(tokens_[current_+1].text=="regint"||tokens_[current_+1].text=="regdec")){
-   ++current_;const std::string numeric_kind=peek().text;++current_;
-   statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
-   valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
-   if(valid)statement.name=previous().text;
-   if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after numeric variable name");
-   if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
-   if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
-   if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
-    error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
-   }
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;
    valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after 'brew'");
