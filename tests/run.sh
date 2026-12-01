@@ -41,7 +41,7 @@ brew literal = "undef"
 insval/>missing
 instxt/>"Value: +_missing_+; literal: +_literal_+"
 EOF
-expected=$(printf 'undef\nValue: undef; literal: undef')
+expected=$(printf 'ostat\nValue: ostat; literal: undef')
 out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter ostat value"
 [ "$out" = "$expected" ] || fail "interpreter ostat value output"
 "$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile ostat value"
