@@ -161,7 +161,15 @@ void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t l
 }
 void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,std::unordered_set<std::string> locals,const std::string&bodyLabel,const std::string&function_name=""){
  for(const auto&s:body){
-  if(s.kind==shay::StatementKind::If){
+  if(s.kind==shay::StatementKind::Declare&&(s.type_annotation=="integer"||s.type_annotation=="decimal")){
+    validate_expression_names(ctx,file,s.line,s.value,locals,"numeric initializer");
+    locals.insert(s.name);
+   }else if(s.kind==shay::StatementKind::ForLoop){
+    auto loopLocals=locals;loopLocals.insert(s.name);
+    validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
+    validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
+    validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+   }else s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
    validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
    validate_body(ctx,file,s.else_body,locals,bodyLabel,function_name);
@@ -514,7 +522,11 @@ std::string shell_quote(const std::string&value){
 void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const BuildContext&ctx,const std::string&indent,const std::string&function_name=""){
  for(const auto&s:body){
   switch(s.kind){
-   case shay::StatementKind::InputVariable:
+   case shay::StatementKind::Declare:
+     if(s.type_annotation=="integer"||s.type_annotation=="decimal")
+      out<<indent<<"values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"static_cast<long long>("+cpp_expression(s.value)+")":cpp_expression(s.value))<<");\n";
+     break;
+    case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
     out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
    case shay::StatementKind::PythonBlock:
