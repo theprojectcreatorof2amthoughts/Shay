@@ -21,6 +21,19 @@ void Parser::skipLine(){while(!atEnd()&&peek().kind!=TokenKind::Newline)++curren
 void Parser::error(std::vector<ParseError>&errors,const std::string&message){errors.push_back({peek().line,peek().column,message});}
 bool Parser::consume(TokenKind kind,const std::string&text,std::vector<ParseError>&errors,const std::string&message){if(match(kind,text))return true;error(errors,message);return false;}
 namespace {
+bool numeric_literal(const std::string&value,bool decimal){
+ if(value.empty())return false;
+ std::size_t at=value.front()=='-'?1:0;
+ if(at==value.size())return false;
+ bool digit=false,dot=false;
+ for(;at<value.size();++at){
+  const char ch=value[at];
+  if(ch>='0'&&ch<='9'){digit=true;continue;}
+  if(decimal&&ch=='.'&&!dot){dot=true;continue;}
+  return false;
+ }
+ return digit&&(!decimal||dot);
+}
 bool expression_token(const Token&t){
  if(t.kind==TokenKind::Identifier||t.kind==TokenKind::Number)return true;
  return t.kind==TokenKind::Symbol&&(t.text=="+"||t.text=="-"||t.text=="*"||t.text=="/"||t.text=="("||t.text==")");
@@ -127,6 +140,58 @@ Program Parser::parse(){
    statement.body=std::move(tryProgram.statements);
    for(const auto&e:tryProgram.errors)program.errors.push_back(e);
    if(foundCatch){Parser catchParser(catchTokens,active_entries_);Program catchProgram=catchParser.parse();statement.else_body=std::move(catchProgram.statements);for(const auto&e:catchProgram.errors)program.errors.push_back(e);}
+  }else if(match(TokenKind::Identifier,"forlp")){
+   statement.kind=StatementKind::ForLoop;
+   valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
+   auto collect_header=[&](const std::string& delimiter){
+    std::string value;int depth=0;
+    while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline){
+     if(peek().kind==TokenKind::Symbol&&depth==0&&peek().text==delimiter)break;
+     if(peek().kind==TokenKind::Symbol&&peek().text=="(")++depth;
+     if(peek().kind==TokenKind::Symbol&&peek().text==")"){if(depth==0)break;--depth;}
+     value+=peek().text;++current_;
+    }
+    return value;
+   };
+   if(valid)valid=consume(TokenKind::Symbol,"$",program.errors,"forlp initialization must declare its counter with $regint or $regdec");
+   if(valid&&match(TokenKind::Identifier,"regint"))statement.type_annotation="integer";
+   else if(valid&&match(TokenKind::Identifier,"regdec"))statement.type_annotation="decimal";
+   else if(valid){error(program.errors,"forlp counter must use $regint or $regdec");valid=false;}
+   if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected a loop counter name");
+   if(valid)statement.name=previous().text;
+   if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after loop counter name");
+   if(valid)statement.value=collect_header(";");
+   if(valid&&statement.value.empty()){error(program.errors,"forlp initialization requires a starting value");valid=false;}
+   if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp initialization");
+   if(valid)statement.condition=collect_header(";");
+   if(valid&&statement.condition.empty()){error(program.errors,"forlp requires a condition");valid=false;}
+   if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after forlp condition");
+   if(valid)statement.update=collect_header(")");
+   if(valid&&statement.update.empty()){error(program.errors,"forlp requires an update operation");valid=false;}
+   if(valid){
+    const std::string tail=statement.update.rfind(statement.name,0)==0?statement.update.substr(statement.name.size()):std::string();
+    if(tail.size()<2||(tail[0]!='+'&&tail[0]!='-'&&tail[0]!='*'&&tail[0]!='/')){
+     error(program.errors,"forlp update must be '<counter><operator><value>' using +, -, *, or /");valid=false;
+    }
+   }
+   if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after forlp header");
+   if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"expected a newline after forlp header");valid=false;}
+   if(peek().kind==TokenKind::Newline)++current_;
+   std::vector<Token> bodyTokens;bool foundClose=false;int loopDepth=1;
+   while(!atEnd()){
+    if(keyword(peek(),"forlp")){++loopDepth;bodyTokens.push_back(peek());++current_;continue;}
+    if(keyword(peek(),"clsfor")){
+     --loopDepth;
+     if(loopDepth==0){foundClose=true;++current_;if(peek().kind==TokenKind::Newline)++current_;skipCurrentLine=false;break;}
+     bodyTokens.push_back(peek());++current_;continue;
+    }
+    bodyTokens.push_back(peek());++current_;
+   }
+   if(!foundClose){error(program.errors,"expected 'clsfor' to close forlp");valid=false;}
+   bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+   Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
+   statement.body=std::move(nestedProgram.statements);
+   for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
   }else if(match(TokenKind::Identifier,"ifit")){
    statement.kind=StatementKind::If;
    while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){const bool direct_right_side=previous().kind==TokenKind::Symbol&&(previous().text=="=="||previous().text=="="||previous().text=="!=");const bool embedded_right_side=current_>=3&&tokens_[current_-1].kind==TokenKind::Symbol&&tokens_[current_-1].text=="["&&tokens_[current_-2].kind==TokenKind::Symbol&&tokens_[current_-2].text=="{"&&tokens_[current_-3].kind==TokenKind::Symbol&&(tokens_[current_-3].text=="=="||tokens_[current_-3].text=="="||tokens_[current_-3].text=="!=");if(!direct_right_side&&!embedded_right_side){error(program.errors,"quoted string values must appear on the right side of ==, =, or !=");valid=false;}statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
@@ -168,7 +233,18 @@ Program Parser::parse(){
     for(const auto&e:elseProgram.errors)program.errors.push_back(e);
    }
   }else if(match(TokenKind::Symbol,"$")){
-   if(peek().kind==TokenKind::Identifier && is_active_entry_definition(peek().text)){
+   if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
+    const std::string numeric_kind=peek().text;++current_;
+    statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
+    valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
+    if(valid)statement.name=previous().text;
+    if(valid)valid=consume(TokenKind::Symbol,"=",program.errors,"expected '=' after numeric variable name");
+    if(valid)statement.value=collect_expression(tokens_,current_,"",valid);
+    if(valid&&statement.value.empty()){error(program.errors,"numeric declarations require an initial value");valid=false;}
+    if(valid&&!numeric_literal(statement.value,statement.type_annotation=="decimal")){
+     error(program.errors,"type mismatch for '"+statement.name+"': expected "+statement.type_annotation+", got "+(statement.value.find('.')==std::string::npos?"integer":"decimal"));valid=false;
+    }
+   }else if(peek().kind==TokenKind::Identifier && is_active_entry_definition(peek().text)){
     statement.kind=StatementKind::DoFunction;
     statement.name=peek().text;
     ++current_;
@@ -239,7 +315,8 @@ Program Parser::parse(){
      Statement method;method.kind=StatementKind::DeclareMethod;method.line=previous().line;
      if(!consume(TokenKind::Identifier,"",program.errors,"expected a method name after '$declrmthd'")){valid=false;break;}
      method.name=previous().text;
-     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline after method declaration");valid=false;break;}
+     method.is_empty=match(TokenKind::Identifier,"isemp");
+     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after method declaration");valid=false;break;}
      ++current_;while(match(TokenKind::Newline)){}
      std::vector<Token> methodTokens;bool foundMethodFinish=false;int methodIfDepth=0;
      while(!atEnd()){
@@ -260,6 +337,8 @@ Program Parser::parse(){
       return false;
      };
      method.has_return=method_has_return(method.body);
+     if(method.is_empty&&method.has_return)
+      program.errors.push_back({method.line,1,"method '"+method.name+"' is declared isemp but contains 'forw'"});
      for(const auto&e:methodProgram.errors)program.errors.push_back(e);
      statement.body.push_back(std::move(method));
      if(peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after method 'finish'");valid=false;break;}
@@ -290,13 +369,16 @@ Program Parser::parse(){
      break;
     }
     if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after function parameters");
-    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline after function declaration");valid=false;}
+    if(valid)statement.is_empty=match(TokenKind::Identifier,"isemp");
+    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
     if(peek().kind==TokenKind::Newline)++current_;
     while(match(TokenKind::Newline)){}
     if(valid&&match(TokenKind::Identifier,"forw")){
      statement.has_return=true;
      statement.value=collect_expression(tokens_,current_,"",valid);
      if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
+     if(statement.is_empty)
+      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
      if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
      while(match(TokenKind::Newline)){}
      if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
@@ -320,6 +402,8 @@ Program Parser::parse(){
       return false;
      };
      statement.has_return=has_return(statement.body);
+     if(statement.is_empty&&statement.has_return)
+      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
      for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
     }
     if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
@@ -336,8 +420,8 @@ Program Parser::parse(){
     if(!consume(TokenKind::Identifier,"",program.errors,"expected a type name after ':'"))valid=false;
     else{
      statement.type_annotation=previous().text;
-     if(statement.type_annotation!="number"&&statement.type_annotation!="string"&&statement.type_annotation!="boolean"){
-      error(program.errors,"unknown type '"+statement.type_annotation+"'; expected number, string, or boolean");valid=false;
+     if(statement.type_annotation!="string"&&statement.type_annotation!="boolean"){
+      error(program.errors,"unknown type '"+statement.type_annotation+"'; expected string or boolean");valid=false;
      }
     }
    }
@@ -396,6 +480,9 @@ Program Parser::parse(){
     else if(match(TokenKind::Number)||match(TokenKind::Identifier,"true")||match(TokenKind::Identifier,"false"))statement.value=previous().text;
     else if(match(TokenKind::Symbol,"-")){if(match(TokenKind::Number))statement.value="-"+previous().text;else{error(program.errors,"expected digits after unary '-'");valid=false;}}
     else{error(program.errors,"expected a string, number, or boolean literal");valid=false;}
+   }
+   if(valid&&statement.type_annotation.empty()&&!statement.list_value&&!statement.map_value&&!statement.set_value&&!statement.value.empty()&&statement.value.front()!=static_cast<char>(1)&&statement.value.front()!=static_cast<char>(2)&&statement.value!="true"&&statement.value!="false"){
+    error(program.errors,"brew cannot declare numeric values; use $regint or $regdec");valid=false;
    }
    if(valid&&!statement.type_annotation.empty()){
     if(statement.list_value||statement.map_value||statement.set_value){error(program.errors,"scalar type annotations cannot be applied to list, map, or set literals");valid=false;}

@@ -9,6 +9,7 @@
 #include "runtime.h"
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #ifdef _WIN32
 #include <process.h>
@@ -185,6 +186,14 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
  for(const auto&s:statements){
   if(ctx.exit_requested||(return_flow&&return_flow->returned))break;
   switch(s.kind){
+   case shay::StatementKind::Declare:{
+    if(s.type_annotation!="integer"&&s.type_annotation!="decimal"){failure="only typed numeric declarations are supported inside function bodies";success=false;break;}
+    double value=0;std::string error;
+    if(!evaluate(s.value,scope,value,error)){failure="invalid numeric initializer for '"+s.name+"': "+error;success=false;break;}
+    if(s.type_annotation=="integer"&&std::floor(value)!=value){failure="type mismatch for '"+s.name+"': expected integer, got decimal";success=false;break;}
+    scope[s.name]=value;if(ctx.active_functions.empty())ctx.numbers[s.name]=value;ctx.values[s.name]=number_text(value);
+    break;
+   }
    case shay::StatementKind::MarkFailure:
     if(ctx.active_functions.empty()||ctx.active_functions.back()!=s.name){
      failure="!#"+s.name+" can only mark the currently executing function";
@@ -363,6 +372,42 @@ auto set=ctx.sets.find(name);
     std::string nestedFailure;
     const bool nestedOk=condition?execute_statements(s.body,ctx,file,scope,nestedFailure,return_flow):execute_statements(s.else_body,ctx,file,scope,nestedFailure,return_flow);
     if(!nestedOk&&!ctx.exit_requested){failure=nestedFailure;success=false;}
+    break;
+   }
+   case shay::StatementKind::ForLoop:{
+    double initial=0;std::string error;
+    if(!evaluate(s.value,scope,initial,error)){failure="invalid forlp initialization: "+error;success=false;break;}
+    const bool integer=s.type_annotation=="integer";
+    if(integer&&std::floor(initial)!=initial){failure="forlp $regint counter '"+s.name+"' requires an integer value";success=false;break;}
+    scope[s.name]=initial;if(ctx.active_functions.empty())ctx.numbers[s.name]=initial;ctx.values[s.name]=number_text(initial);
+    const std::string update=s.update;
+    if(update.rfind(s.name,0)!=0||update.size()<=s.name.size()){failure="invalid forlp update operation '"+update+"'";success=false;break;}
+    const char operation=update[s.name.size()];
+    if(operation!='+'&&operation!='-'&&operation!='*'&&operation!='/'){failure="forlp update must use +, -, *, or /";success=false;break;}
+    const std::string operand=update.substr(s.name.size()+1);
+    if(operand.empty()){failure="forlp update operation requires a value";success=false;break;}
+    std::string condition=s.condition;
+    std::replace(condition.begin(),condition.end(),'{','<');
+    std::replace(condition.begin(),condition.end(),'}','>');
+    std::size_t iterations=0;
+    while(true){
+     bool keepGoing=false;
+     if(!evaluate_condition(condition,scope,ctx,{},keepGoing,error)){failure="invalid forlp condition: "+error;success=false;break;}
+     if(!keepGoing)break;
+     if(++iterations>10000000){failure="forlp exceeded the 10000000-iteration safety limit";success=false;break;}
+     std::string nestedFailure;
+     if(!execute_statements(s.body,ctx,file,scope,nestedFailure,return_flow)){
+      if(!ctx.exit_requested&&!(return_flow&&return_flow->returned)){failure=nestedFailure;success=false;}
+      break;
+     }
+     if(ctx.exit_requested||(return_flow&&return_flow->returned))break;
+     double right=0;
+     if(!evaluate(operand,scope,right,error)){failure="invalid forlp update value: "+error;success=false;break;}
+     double next=scope[s.name];
+     if(operation=='+')next+=right;else if(operation=='-')next-=right;else if(operation=='*')next*=right;else if(right==0.0){failure="division by zero in forlp update";success=false;break;}else next/=right;
+     if(integer){if(std::floor(next)!=next){failure="forlp $regint counter '"+s.name+"' cannot hold a decimal result";success=false;break;}next=std::trunc(next);}
+     scope[s.name]=next;if(ctx.active_functions.empty())ctx.numbers[s.name]=next;ctx.values[s.name]=number_text(next);
+    }
     break;
    }
    case shay::StatementKind::OutputCall:
@@ -565,7 +610,7 @@ void execute_file(const fs::path&input,Context&ctx){
     break;
    }
    case shay::StatementKind::Declare:{
-    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'brew' is not allowed");break;}
+    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; variable declarations are not allowed");break;}
     ctx.lists.erase(s.name);ctx.maps.erase(s.name);ctx.sets.erase(s.name);
     if(s.map_value){ctx.values.erase(s.name);ctx.numbers.erase(s.name);ctx.maps[s.name]=s.map_items;}
     else if(s.set_value){ctx.values.erase(s.name);ctx.numbers.erase(s.name);std::vector<std::string> unique;for(const auto&item:s.list_items)if(std::find(unique.begin(),unique.end(),item)==unique.end())unique.push_back(item);ctx.sets[s.name]=std::move(unique);}
@@ -603,6 +648,12 @@ void execute_file(const fs::path&input,Context&ctx){
      for(const auto&method:s.body){ctx.functions.emplace(method.name,method);methods.push_back(method.name);}
      ctx.classes.emplace(s.name,std::move(methods));
     }
+    break;
+   }
+   case shay::StatementKind::ForLoop:{
+    NumberScope scope=ctx.numbers;std::string failure;
+    if(!execute_statements(std::vector<shay::Statement>{s},ctx,input,scope,failure))
+     diagnose(ctx,input,s.line,failure);
     break;
    }
    case shay::StatementKind::DoFunction:{

@@ -101,7 +101,7 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    for(const auto&nested:s.else_body)collect_statement_uses(nested,ctx,catchLocals,used);
    break;
   }
-  case shay::StatementKind::MapSet:
+     case shay::StatementKind::MapSet:
   case shay::StatementKind::MapRemove:
   case shay::StatementKind::SetAdd:
   case shay::StatementKind::SetRemove:
@@ -111,6 +111,14 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
   case shay::StatementKind::ReturnValue:
    collect_expression_uses(s.value,ctx,locals,used);
    break;
+  case shay::StatementKind::ForLoop:{
+   auto loopLocals=locals;loopLocals.insert(s.name);
+   collect_expression_uses(s.value,ctx,loopLocals,used);
+   collect_expression_uses(s.condition,ctx,loopLocals,used);
+   collect_expression_uses(s.update.substr(s.name.size()+1),ctx,loopLocals,used);
+   for(const auto&child:s.body)collect_statement_uses(child,ctx,loopLocals,used);
+   break;
+  }
   case shay::StatementKind::If:
    collect_expression_uses(s.condition,ctx,locals,used);
    for(const auto&child:s.body)collect_statement_uses(child,ctx,locals,used);
@@ -154,7 +162,16 @@ void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t l
 }
 void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,std::unordered_set<std::string> locals,const std::string&bodyLabel,const std::string&function_name=""){
  for(const auto&s:body){
-  if(s.kind==shay::StatementKind::If){
+  if(s.kind==shay::StatementKind::Declare&&(s.type_annotation=="integer"||s.type_annotation=="decimal")){
+    validate_expression_names(ctx,file,s.line,s.value,locals,"numeric initializer");
+    locals.insert(s.name);
+   }else if(s.kind==shay::StatementKind::ForLoop){
+    auto loopLocals=locals;loopLocals.insert(s.name);
+    validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
+    validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
+    validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
+    validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+   }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
    validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
    validate_body(ctx,file,s.else_body,locals,bodyLabel,function_name);
@@ -192,7 +209,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
 bool prepare_python_blocks(const std::string&source,std::string&prepared,const fs::path&file,BuildContext&ctx);
 void load_embedded_resources(std::vector<shay::Statement>&statements,const fs::path&source_file,BuildContext&ctx){
  for(auto&statement:statements){
-  if(statement.kind==shay::StatementKind::If){
+  if(statement.kind==shay::StatementKind::If||statement.kind==shay::StatementKind::ForLoop){
    for(const auto&resource_name:shay::detail::embedded_text_paths(statement.condition)){
     fs::path resource_path(resource_name);
     if(resource_path.is_relative())resource_path=source_file.parent_path()/resource_path;
@@ -262,7 +279,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
   if(s.kind==shay::StatementKind::LogFileExtension){if(!s.dynamic_value)ctx.log_file_extension=s.value;ctx.log_file_extension_set=true;ctx.statements.push_back(s);continue;}
   if(s.kind==shay::StatementKind::LogFileName){if(!s.dynamic_value)ctx.log_file_name=s.value;ctx.log_file_name_set=true;ctx.statements.push_back(s);continue;}
   if(s.kind==shay::StatementKind::Declare){
-   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'brew' is not allowed");continue;}
+   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; variable declarations are not allowed");continue;}
    if(!ctx.variables.insert(s.name).second){diagnose(ctx,input,s.line,"variable '"+s.name+"' is already declared");continue;}
    ctx.variable_declarations.emplace_back(input,s);
   }else if(s.kind==shay::StatementKind::InputVariable){
@@ -303,6 +320,13 @@ void load_file(const fs::path&input,BuildContext&ctx){
   }else if(s.kind==shay::StatementKind::ExecuteClass){
    if(extension==".shaz")diagnose(ctx,input,s.line,"'$doclass' is not allowed in .shaz files");
    else if(!ctx.classes.count(s.name))diagnose(ctx,input,s.line,"unknown class '"+s.name+"'");
+  }else if(s.kind==shay::StatementKind::ForLoop){
+   if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; forlp is not allowed");continue;}
+   std::unordered_set<std::string> loop_locals{s.name};
+   validate_expression_names(ctx,input,s.line,s.value,loop_locals,"forlp initialization");
+   validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
+   validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
+   validate_body(ctx,input,s.body,loop_locals,"forlp block");
   }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
@@ -501,7 +525,11 @@ std::string shell_quote(const std::string&value){
 void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const BuildContext&ctx,const std::string&indent,const std::string&function_name=""){
  for(const auto&s:body){
   switch(s.kind){
-   case shay::StatementKind::InputVariable:
+   case shay::StatementKind::Declare:
+     if(s.type_annotation=="integer"||s.type_annotation=="decimal")
+      out<<indent<<"values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
+     break;
+    case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
     out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
    case shay::StatementKind::PythonBlock:
@@ -594,7 +622,20 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"}";
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
     out<<"\n";break;
-   case shay::StatementKind::OutputCall:{
+      case shay::StatementKind::ForLoop:{
+    std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
+    const std::string tail=s.update.substr(s.name.size());
+    const char operation=tail.empty()?'?':tail.front();
+    const std::string operand=tail.size()>1?tail.substr(1):"0";
+    const std::string left="shay_number(values,"+cpp_string(s.name)+")";
+     const std::string right=cpp_expression(operand);
+     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+    out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
+    out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
+    emit_body(out,s.body,ctx,indent+"  ",function_name);
+    out<<indent<<" }\n"<<indent<<"}\n";break;
+   }
+case shay::StatementKind::OutputCall:{
     auto fn=ctx.functions.find(s.name);
     if(fn==ctx.functions.end())break;
     out<<indent<<"shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<");\n";
@@ -638,7 +679,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -660,6 +701,8 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static thread_local std::string* shay_ui_capture=nullptr;\n"
        "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
+        "static std::string shay_format_number(double value){std::ostringstream out;out<<std::setprecision(15)<<value;return out.str();}\n"
+        "static double shay_require_integer(double value,const std::string& name){if(std::floor(value)!=value)throw std::runtime_error(\"integer variable '\"+name+\"' cannot hold a decimal value\");return value;}\n"
        "static double shay_div(double left,double right){if(right==0.0)throw std::runtime_error(\"division by zero\");return left/right;}\n"
        "static bool shay_embedded_contains(const std::string& value,const std::string& contents){std::istringstream input(contents);std::string line;while(std::getline(input,line)){if(!line.empty()&&line.back()=='\\r')line.pop_back();if(!line.empty()&&line==value)return true;}return false;}\n"
 
@@ -757,7 +800,20 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     }
     break;
    }
-   case shay::StatementKind::MapSet:
+   case shay::StatementKind::ForLoop:{
+     std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
+     const std::string tail=s.update.substr(s.name.size());
+     const char operation=tail.empty()?'?':tail.front();
+     const std::string operand=tail.size()>1?tail.substr(1):"0";
+     const std::string left="shay_number(values,"+cpp_string(s.name)+")";
+     const std::string right=cpp_expression(operand);
+     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+     out<<" { values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
+     out<<"  for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
+     emit_body(out,s.body,ctx,"   ");
+     out<<"  }\n }\n";break;
+    }
+    case shay::StatementKind::MapSet:
    case shay::StatementKind::MapRemove:
    case shay::StatementKind::SetAdd:
    case shay::StatementKind::SetRemove:
