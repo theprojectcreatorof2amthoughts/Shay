@@ -69,6 +69,23 @@ out=$(printf '9384531\n' | "$TMP/empty-input-undef-app") || fail "compiled nonem
 [ "$out" = "$(printf 'Serial: Input was provided')" ] || { printf "DEBUG compiled nonempty input: <%s> expected <%s>\n" "$out" "$(printf 'Serial: Input was provided')" >&2; fail "compiled nonempty input remains defined"; }
 pass "inpvarforw stores empty input as undef in interpreter and compiled programs"
 
+cat > "$TMP/literal-undef-input.shay" <<'EOF'
+inpvarforw/>serial "Serial: "
+ifit serial == "undef"
+    instxt/>"Literal undef text"
+exec
+ifit serial != undef
+    instxt/>"Input is defined"
+exec
+EOF
+expected=$(printf 'Serial: Literal undef text\nInput is defined')
+out=$(printf 'undef\n' | "$SHAII" "$TMP/literal-undef-input.shay") || fail "interpreter literal undef input"
+[ "$out" = "$expected" ] || fail "interpreter literal undef remains ordinary text"
+"$GSHAI" -o "$TMP/literal-undef-input-app" "$TMP/literal-undef-input.shay" || fail "compile literal undef input"
+out=$(printf 'undef\n' | "$TMP/literal-undef-input-app") || fail "run compiled literal undef input"
+[ "$out" = "$expected" ] || fail "compiled literal undef remains ordinary text"
+pass "literal undef text remains distinct from the undef marker"
+
 cat > "$TMP/useentry-valid.shay" <<'EOF'
 $useentry reginit
 $useentry advsynt
