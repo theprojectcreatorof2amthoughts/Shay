@@ -145,6 +145,11 @@ Program Parser::parse(){
    valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
    if(valid&&match(TokenKind::Symbol,"$")&&match(TokenKind::Identifier,"execapp")){
     statement.is_app_launch=true;
+#ifdef _WIN32
+    if(!active_entries_.count("wininit")){error(program.errors,"Windows application execution requires '$useentry wininit'");valid=false;}
+#else
+    if(!active_entries_.count("lininit")){error(program.errors,"Linux application execution requires '$useentry lininit'");valid=false;}
+#endif
     while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text==";")&&!(peek().kind==TokenKind::Symbol&&peek().text==")")){
      statement.path+=peek().text;++current_;
     }
