@@ -340,6 +340,32 @@ out=$(printf '31\n' | "$TMP/input-global-function-app") || fail "run imported fu
 printf '%s\n' "$out" | grep -q 'Result:' || fail "later inpvarforw global was not visible inside imported function"
 printf '%s\n' "$out" | grep -q '32' || fail "imported function returned the wrong result"
 pass "imported functions can reference globals declared after their import"
+# Input variables declared by class methods live in the shared variable table
+# and remain visible to the caller after $doclass executes the class.
+cat > "$TMP/class-method-input.shaii" <<'EOF'
+$classfunc !serial
+    $declrmthd read
+        inpvarforw/>sn "Serial Number: "
+    finish
+finish
+EOF
+cat > "$TMP/class-method-input.shay" <<'EOF'
+$shaiiport [class-method-input.shaii]
+$doclass !serial
+ifit sn == "112233445"
+    instxt/>"Serial accepted"
+elseit
+    instxt/>"Serial rejected"
+exec
+EOF
+expected="Serial Number: Serial accepted"
+out=$(printf '112233445\\n' | "$SHAII" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
+[ "$out" = "$expected" ] || fail "interpreter class-method input visibility output"
+"$GSHAI" -o "$TMP/class-method-input-app" "$TMP/class-method-input.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile class-method input visibility"; }
+out=$(printf '112233445\\n' | "$TMP/class-method-input-app") || fail "run compiled class-method input visibility"
+[ "$out" = "$expected" ] || fail "compiled class-method input visibility output"
+pass "class method input variables remain accessible to caller ifit conditions after doclass"
+
 cat > "$TMP/lexer-parser.shay" <<'EOF'
 brew greeting = "Line 1\nLine 2"
 $regint debt = -42
