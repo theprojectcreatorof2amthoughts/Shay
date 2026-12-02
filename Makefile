@@ -23,6 +23,10 @@ CPPFLAGS ?=
 LDFLAGS ?=
 LDLIBS ?=
 
+ifeq ($(OS),Windows_NT)
+LDLIBS += -ladvapi32
+endif
+
 FRONTEND_SOURCES := src/lexer.cpp src/parser.cpp src/shui_language.cpp
 FRONTEND_OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(FRONTEND_SOURCES))
 RUNTIME_OBJECT := $(BUILD_DIR)/runtime.o
