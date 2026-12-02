@@ -13,7 +13,7 @@ inline std::unordered_set<std::string>& mutable_useentry_registry() {
         "logicinit", "condinit", "loopinit", "flowinit", "errinit",
         "asyncinit", "strinit", "numinit", "boolinit", "arrayinit",
         "meminit", "ptrinit", "ioinit", "mathinit", "eventinit",
-        "netinit", "threadinit"
+        "netinit", "threadinit", "wininit", "lininit"
     };
     return entries;
 }

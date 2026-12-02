@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 namespace shay {
-enum class StatementKind { UseEntry, EntrySyntaxMetadata, ImportLibrary, ImportTask, Declare, InputVariable, OutputText, OutputTextExit, MarkFailure, OutputValue, ListAppend, ListSet, ListRemove, MapSet, MapRemove, SetAdd, SetRemove, SetContains, ThrowError, TryCatch, FileRead, FileWrite, FileAppend, FileExists, FileDelete, DirectoryCreate, DirectoryExists, ProcessRun, PythonBlock, ReturnValue, DeclareFunction, DeclareClass, DeclareMethod, DoFunction, ExecuteClass, OutputCall, If, ForLoop, LogFileExtension, LogFileName, LogText, Invalid };
+enum class StatementKind { UseEntry, EntrySyntaxMetadata, ImportLibrary, ImportTask, Declare, InputVariable, OutputText, OutputTextExit, MarkFailure, OutputValue, ListAppend, ListSet, ListRemove, MapSet, MapRemove, SetAdd, SetRemove, SetContains, ThrowError, TryCatch, FileRead, FileWrite, FileAppend, FileExists, FileDelete, DirectoryCreate, DirectoryExists, ProcessRun, RegistryExec, RegistryCheck, PythonBlock, ReturnValue, DeclareFunction, DeclareClass, DeclareMethod, DoFunction, ExecuteClass, OutputCall, If, ForLoop, LogFileExtension, LogFileName, LogText, Invalid };
 struct Statement {
     StatementKind kind = StatementKind::Invalid;
     std::size_t line = 1;
@@ -15,6 +15,9 @@ struct Statement {
     bool has_return = false;
     bool is_empty = false;
     bool entry_syntax_declaration = false;
+    bool is_input_exec_definition = false;
+    bool is_app_launch = false;
+    std::vector<std::string> hex_values;
     bool dynamic_value = false;
     bool external_import = false;
     bool list_value = false;

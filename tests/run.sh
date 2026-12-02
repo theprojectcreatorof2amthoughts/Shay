@@ -57,6 +57,8 @@ $useentry varinit
 $useentry funcinit
 $useentry condinit
 $useentry loopinit
+$useentry wininit
+$useentry lininit
 $useentry optionalmissing
 instxt/>"Composable entries work"
 EOF
@@ -1126,6 +1128,65 @@ EOF
 if "$SHAII" --check "$TMP/dofunc-arguments.shay" >"$TMP/out" 2>"$TMP/err"; then fail "dofunc accepted arguments"; fi
 pass "dofunc rejects argument syntax"
 
+cat > "$TMP/inpexecdef-callback.shay" <<'EOF'
+$inpexecdef open_file()
+{
+    instxt/>"Input executor callback works"
+}
+$doexec open_file
+EOF
+expected="Input executor callback works"
+out=$("$SHAII" "$TMP/inpexecdef-callback.shay") || fail "interpreter inpexecdef callback"
+[ "$out" = "$expected" ] || fail "interpreter inpexecdef callback output"
+"$GSHAI" -o "$TMP/inpexecdef-callback-app" "$TMP/inpexecdef-callback.shay" || fail "compile inpexecdef callback"
+out=$("$TMP/inpexecdef-callback-app") || fail "run compiled inpexecdef callback"
+[ "$out" = "$expected" ] || fail "compiled inpexecdef callback output"
+pass "inpexecdef braces and doexec callbacks work in interpreter and compiler"
+
+if [ "$(uname -s)" = "Linux" ]; then
+cat > "$TMP/app-forlp-success.shay" <<'EOF'
+$useentry lininit
+$inpexecdef opened()
+{
+    instxt/>"callback"
+}
+forlp($execapp true; ifit 1 == 1 dothis{instxt/>"dothis"}; $doexec opened)
+EOF
+out=$("$SHAII" "$TMP/app-forlp-success.shay") || fail "interpreter app forlp success"
+[ "$out" = "$(printf 'dothis\ncallback')" ] || fail "interpreter app forlp dothis and callback"
+"$GSHAI" -o "$TMP/app-forlp-success" "$TMP/app-forlp-success.shay" || fail "compile app forlp success"
+out=$("$TMP/app-forlp-success") || fail "run compiled app forlp success"
+[ "$out" = "$(printf 'dothis\ncallback')" ] || fail "compiled app forlp dothis and callback"
+
+cat > "$TMP/app-forlp-failure.shay" <<'EOF'
+$useentry lininit
+$inpexecdef opened()
+{
+    instxt/>"callback must not run"
+}
+forlp($execapp false; ifit !#false dothis{instxt/>"launch error"}; $doexec opened)
+EOF
+out=$("$SHAII" "$TMP/app-forlp-failure.shay") || fail "interpreter app forlp failure handler"
+[ "$out" = "launch error" ] || fail "interpreter app forlp failure output"
+"$GSHAI" -o "$TMP/app-forlp-failure" "$TMP/app-forlp-failure.shay" || fail "compile app forlp failure"
+out=$("$TMP/app-forlp-failure") || fail "run compiled app forlp failure"
+[ "$out" = "launch error" ] || fail "compiled app forlp failure output"
+pass "app-execution forlp, general dothis conditions, and success-only doexec work"
+fi
+
+cat > "$TMP/registry-dword-check.shay" <<'EOF'
+$useentry wininit
+$inpexecdef check_registry()
+{
+    $regist exec sample.reg
+    $doifhex [0x7735 0x27395]
+}
+EOF
+"$SHAII" --check "$TMP/registry-dword-check.shay" || fail "Registry directives parser check"
+pass "wininit Registry import and DWORD directives parse"
+"$GSHAI" -o "$TMP/registry-dword-check-app" "$TMP/registry-dword-check.shay" || fail "compile Registry callback body"
+pass "gshai compiles Registry operations inside inpexecdef callbacks"
+
 cat > "$TMP/illegal-declr.shay" <<'EOF'
 $declr forbidden()
     instxt/>"This must not run"
@@ -1340,6 +1401,37 @@ out=$("$SHAII" "$TMP/file-api.shay") || fail "interpreter file and directory API
 out=$("$TMP/file-api-app") || fail "run compiled file and directory APIs"
 [ "$out" = "$expected" ] || fail "compiler file API results"
 pass "interpreter and compiler read, write, append, test, create, and delete files/directories"
+
+# --check is a validation pass: it must never mutate the filesystem.
+printf 'keep me' > "$TMP/check-delete-target.txt"
+cat > "$TMP/check-no-side-effects.shay" <<EOF
+filewrite/>"$TMP/check-created.txt", "must not be written"
+filedelete/>"$TMP/check-delete-target.txt"
+dircreate/>"$TMP/check-created-dir"
+EOF
+"$SHAII" --check "$TMP/check-no-side-effects.shay" >/dev/null || fail "check-only file operation validation"
+[ ! -e "$TMP/check-created.txt" ] || fail "--check created a file"
+[ -f "$TMP/check-delete-target.txt" ] || fail "--check deleted a file"
+[ ! -e "$TMP/check-created-dir" ] || fail "--check created a directory"
+pass "shaii --check validates file operations without changing the filesystem"
+
+# The Make pre-build pass scans project .shay files and ignores generated build output.
+mkdir -p "$TMP/prebuild-project/sub" "$TMP/prebuild-project/build"
+cat > "$TMP/prebuild-project/main.shay" <<'EOF'
+instxt/>"pre-build validation"
+EOF
+cat > "$TMP/prebuild-project/build/ignored.shay" <<'EOF'
+$useentry Reginit
+EOF
+sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "valid automatic pre-build check"; }
+grep -q "main.shay: no errors" "$TMP/out" || fail "pre-build check did not validate project source"
+cat > "$TMP/prebuild-project/sub/bad.shay" <<'EOF'
+$useentry Reginit
+EOF
+if sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err"; then fail "pre-build check accepted invalid source"; fi
+grep -q "unknown or invalid useentry 'Reginit'" "$TMP/err" || fail "pre-build check source diagnostic"
+if grep -q "ignored.shay" "$TMP/out" "$TMP/err"; then fail "pre-build check scanned generated build output"; fi
+pass "automatic pre-build check validates project sources, dependencies, and reports failures"
 
 cat > "$TMP/file-error.shay" <<EOF
 tryit

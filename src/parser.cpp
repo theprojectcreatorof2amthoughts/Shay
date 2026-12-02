@@ -1,6 +1,7 @@
 #include "parser.hpp"
 #include "useentry.hpp"
 #include <filesystem>
+#include <cctype>
 #include <functional>
 #include <unordered_set>
 namespace shay {
@@ -143,6 +144,57 @@ Program Parser::parse(){
   }else if(match(TokenKind::Identifier,"forlp")){
    statement.kind=StatementKind::ForLoop;
    valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
+   if(valid&&peek().kind==TokenKind::Symbol&&peek().text=="$"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text=="execapp"){
+    current_+=2;
+    statement.is_app_launch=true;
+#ifdef _WIN32
+    if(!active_entries_.count("wininit")){error(program.errors,"Windows application execution requires '$useentry wininit'");valid=false;}
+#else
+    if(!active_entries_.count("lininit")){error(program.errors,"Linux application execution requires '$useentry lininit'");valid=false;}
+#endif
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text==";")&&!(peek().kind==TokenKind::Symbol&&peek().text==")")){
+     statement.path+=peek().text;++current_;
+    }
+    if(statement.path.empty()){error(program.errors,"expected an application name after '$execapp'");valid=false;}
+    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after application name");
+    if(valid)valid=consume(TokenKind::Identifier,"ifit",program.errors,"expected 'ifit' after application launch");
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Identifier&&peek().text=="dothis")){
+     if(peek().kind==TokenKind::String){
+      statement.condition.push_back('"');
+      for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}
+      statement.condition.push_back('"');
+     }else statement.condition+=peek().text;
+     statement.condition.push_back(' ');++current_;
+    }
+    if(valid){const auto first=statement.condition.find_first_not_of(" \t\r\n");if(first==std::string::npos)statement.condition.clear();else{const auto last=statement.condition.find_last_not_of(" \t\r\n");statement.condition=statement.condition.substr(first,last-first+1);}}
+    if(valid&&statement.condition.empty()){error(program.errors,"ifit requires a condition before dothis");valid=false;}
+    if(valid&&statement.condition.rfind("!#",0)==0){
+     statement.error_category=statement.condition.substr(2);
+     const auto failure_first=statement.error_category.find_first_not_of(" \t\r\n");
+     if(failure_first==std::string::npos)statement.error_category.clear();
+     else{const auto failure_last=statement.error_category.find_last_not_of(" \t\r\n");statement.error_category=statement.error_category.substr(failure_first,failure_last-failure_first+1);}
+     statement.condition="!#"+statement.error_category;
+    }
+    if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' after the ifit condition");
+    if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' after 'dothis'");
+    std::vector<Token> actionTokens;int braceDepth=1;
+    while(valid&&!atEnd()&&braceDepth>0){
+     if(peek().kind==TokenKind::Symbol&&peek().text=="{"){++braceDepth;actionTokens.push_back(peek());++current_;continue;}
+     if(peek().kind==TokenKind::Symbol&&peek().text=="}"){--braceDepth;if(braceDepth==0){++current_;break;}actionTokens.push_back(peek());++current_;continue;}
+     actionTokens.push_back(peek());++current_;
+    }
+    if(braceDepth!=0){error(program.errors,"expected '}' to close dothis");valid=false;}
+    actionTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+    Parser actionParser(actionTokens,active_entries_);Program actionProgram=actionParser.parse();
+    statement.body=std::move(actionProgram.statements);
+    for(const auto&e:actionProgram.errors)program.errors.push_back(e);
+    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' before '$doexec'");
+    if(valid)valid=consume(TokenKind::Symbol,"$",program.errors,"expected '$doexec' after dothis");
+    if(valid)valid=consume(TokenKind::Identifier,"doexec",program.errors,"expected 'doexec'");
+    if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected an inpexecdef callback name");
+    if(valid)statement.name=previous().text;
+    if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after app-execution forlp");
+   }else{
    auto collect_header=[&](const std::string& delimiter){
     std::string value;int depth=0;
     while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline){
@@ -192,6 +244,7 @@ Program Parser::parse(){
    Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
    statement.body=std::move(nestedProgram.statements);
    for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+   }
   }else if(match(TokenKind::Identifier,"ifit")){
    statement.kind=StatementKind::If;
    while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){const bool direct_right_side=previous().kind==TokenKind::Symbol&&(previous().text=="=="||previous().text=="="||previous().text=="!=");const bool embedded_right_side=current_>=3&&tokens_[current_-1].kind==TokenKind::Symbol&&tokens_[current_-1].text=="["&&tokens_[current_-2].kind==TokenKind::Symbol&&tokens_[current_-2].text=="{"&&tokens_[current_-3].kind==TokenKind::Symbol&&(tokens_[current_-3].text=="=="||tokens_[current_-3].text=="="||tokens_[current_-3].text=="!=");if(!direct_right_side&&!embedded_right_side){error(program.errors,"quoted string values must appear on the right side of ==, =, or !=");valid=false;}statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
@@ -233,7 +286,39 @@ Program Parser::parse(){
     for(const auto&e:elseProgram.errors)program.errors.push_back(e);
    }
   }else if(match(TokenKind::Symbol,"$")){
-   if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
+   if(match(TokenKind::Identifier,"doexec")){
+    statement.kind=StatementKind::DoFunction;
+    valid=consume(TokenKind::Identifier,"",program.errors,"expected an inpexecdef function name after '$doexec'");
+    if(valid)statement.name=previous().text;
+   }else if(match(TokenKind::Identifier,"regist")){
+    if(!active_entries_.count("wininit")){error(program.errors,"\u0027$regist exec\u0027 requires \u0027$useentry wininit\u0027");valid=false;}
+    statement.kind=StatementKind::RegistryExec;
+    if(valid)valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
+    while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline&&!(peek().kind==TokenKind::Symbol&&peek().text==";")){
+     statement.path+=peek().text;++current_;
+    }
+    if(statement.path.empty()){error(program.errors,"expected a .reg file path after '$regist exec'");valid=false;}
+   }else if(match(TokenKind::Identifier,"doifhex")){
+    if(!active_entries_.count("wininit")){error(program.errors,"'$doifhex' requires '$useentry wininit'");valid=false;}
+    statement.kind=StatementKind::RegistryCheck;
+    if(valid)valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text=="]")){
+     std::string value;
+     if(peek().kind==TokenKind::Number&&peek().text=="0"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text.size()>1&&(tokens_[current_+1].text[0]=='x'||tokens_[current_+1].text[0]=='X')){
+      value="0"+tokens_[current_+1].text;++current_;++current_;
+     }else if(peek().kind==TokenKind::Identifier&&peek().text.size()>1&&(peek().text[0]=='x'||peek().text[0]=='X')){
+      value="0"+peek().text;++current_;
+     }else{error(program.errors,"$doifhex accepts hexadecimal DWORD values only");valid=false;break;}
+     bool valid_dword=value.size()>=3&&value.size()<=10&&value[0]=='0'&&(value[1]=='x'||value[1]=='X');
+     for(std::size_t digit=2;valid_dword&&digit<value.size();++digit)
+      valid_dword=std::isxdigit(static_cast<unsigned char>(value[digit]))!=0;
+     if(!valid_dword){error(program.errors,"$doifhex values must be 32-bit hexadecimal DWORDs");valid=false;break;}
+     statement.hex_values.push_back(value);
+     if(statement.hex_values.size()>200){error(program.errors,"$doifhex accepts at most 200 hexadecimal values");valid=false;break;}
+    }
+    if(valid)valid=consume(TokenKind::Symbol,"]",program.errors,"expected ']' after hexadecimal values");
+    if(valid&&statement.hex_values.empty()){error(program.errors,"$doifhex requires at least one hexadecimal value");valid=false;}
+   }else if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
     const std::string numeric_kind=peek().text;++current_;
     statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
     valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
@@ -261,6 +346,16 @@ Program Parser::parse(){
       valid=false;
      }
     }
+   }else if(match(TokenKind::Identifier,"execapp")){
+    statement.kind=StatementKind::ProcessRun;statement.is_app_launch=true;
+    if(match(TokenKind::String))statement.path=previous().text;
+    else{
+     while(peek().kind!=TokenKind::End&&peek().kind!=TokenKind::Newline&&
+           !(peek().kind==TokenKind::Symbol&&peek().text==";")){
+      statement.path+=peek().text;++current_;
+     }
+    }
+    if(statement.path.empty()){error(program.errors,"expected an application name after '$execapp'");valid=false;}
    }else if(match(TokenKind::Identifier,"shaiiport")||match(TokenKind::Identifier,"shazport")){
     const bool library=previous().text=="shaiiport";statement.kind=library?StatementKind::ImportLibrary:StatementKind::ImportTask;
     const std::string ext=library?".shaii":".shaz";
@@ -352,10 +447,12 @@ Program Parser::parse(){
     valid=consume(TokenKind::Symbol,"!",program.errors,"expected '!' before the class name");
     if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected a class name after '!'");
     if(valid)statement.name="!"+previous().text;
-   }else if(match(TokenKind::Identifier,"declr")){
-    const bool entry_syntax_declaration=previous().text!="declr";
+   }else if(match(TokenKind::Identifier,"declr")||match(TokenKind::Identifier,"inpexecdef")){
+    const bool input_exec_definition=previous().text=="inpexecdef";
+    const bool entry_syntax_declaration=previous().text!="declr"&&!input_exec_definition;
     statement.kind=StatementKind::DeclareFunction;
     statement.entry_syntax_declaration=entry_syntax_declaration;
+    statement.is_input_exec_definition=input_exec_definition;
     if(valid)valid=consume(TokenKind::Identifier,"",program.errors,entry_syntax_declaration?"expected a function name after entry syntax":"expected a function name after '$declr'");
     if(valid)statement.name=previous().text;
     if(valid)valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after function name");
@@ -370,47 +467,67 @@ Program Parser::parse(){
     }
     if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after function parameters");
     if(valid)statement.is_empty=match(TokenKind::Identifier,"isemp");
-    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
-    if(peek().kind==TokenKind::Newline)++current_;
-    while(match(TokenKind::Newline)){}
-    if(valid&&match(TokenKind::Identifier,"forw")){
-     statement.has_return=true;
-     statement.value=collect_expression(tokens_,current_,"",valid);
-     if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
-     if(statement.is_empty)
-      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
-     if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
+    if(valid&&input_exec_definition){
+     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline before the inpexecdef body");valid=false;}
+     if(peek().kind==TokenKind::Newline)++current_;
      while(match(TokenKind::Newline)){}
-     if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
-    }else if(valid){
-     std::vector<Token> bodyTokens;bool foundFinish=false;int ifDepth=0;
-     while(!atEnd()){
-      if(keyword(peek(),"ifit")){++ifDepth;bodyTokens.push_back(peek());++current_;continue;}
-      if(keyword(peek(),"exec")&&ifDepth>0){--ifDepth;bodyTokens.push_back(peek());++current_;continue;}
-      if(keyword(peek(),"finish")&&ifDepth==0){foundFinish=true;++current_;break;}
+     if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' to open inpexecdef body");
+     std::vector<Token> bodyTokens;bool foundBrace=false;int braceDepth=1;
+     while(valid&&!atEnd()){
+      if(match(TokenKind::Symbol,"{")){++braceDepth;bodyTokens.push_back(previous());continue;}
+      if(match(TokenKind::Symbol,"}")){--braceDepth;if(braceDepth==0){foundBrace=true;break;}bodyTokens.push_back(previous());continue;}
       bodyTokens.push_back(peek());++current_;
      }
-     if(!foundFinish){error(program.errors,"expected 'finish' to close the function");valid=false;}
+     if(!foundBrace){error(program.errors,"expected '}' to close inpexecdef body");valid=false;}
      bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
-     Parser nested(bodyTokens);Program nestedProgram=nested.parse();
+     Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
      statement.body=std::move(nestedProgram.statements);
-     std::function<bool(const std::vector<Statement>&)> has_return=[&](const auto&items){
-      for(const auto&item:items){
-       if(item.kind==StatementKind::ReturnValue)return true;
-       if(has_return(item.body)||has_return(item.else_body))return true;
-      }
-      return false;
-     };
-     statement.has_return=has_return(statement.body);
-     if(statement.is_empty&&statement.has_return)
-      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
      for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+    }else{
+     if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
+     if(peek().kind==TokenKind::Newline)++current_;
+     while(match(TokenKind::Newline)){}
     }
-    if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
+    if(!input_exec_definition){
+     if(valid&&match(TokenKind::Identifier,"forw")){
+      statement.has_return=true;
+      statement.value=collect_expression(tokens_,current_,"",valid);
+      if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
+      if(statement.is_empty)
+       program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
+      if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
+      while(match(TokenKind::Newline)){}
+      if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
+     }else if(valid){
+      std::vector<Token> bodyTokens;bool foundFinish=false;int ifDepth=0;
+      while(!atEnd()){
+       if(keyword(peek(),"ifit")){++ifDepth;bodyTokens.push_back(peek());++current_;continue;}
+       if(keyword(peek(),"exec")&&ifDepth>0){--ifDepth;bodyTokens.push_back(peek());++current_;continue;}
+       if(keyword(peek(),"finish")&&ifDepth==0){foundFinish=true;++current_;break;}
+       bodyTokens.push_back(peek());++current_;
+      }
+      if(!foundFinish){error(program.errors,"expected 'finish' to close the function");valid=false;}
+      bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+      Parser nested(bodyTokens);Program nestedProgram=nested.parse();
+      statement.body=std::move(nestedProgram.statements);
+      std::function<bool(const std::vector<Statement>&)> has_return=[&](const auto&items){
+       for(const auto&item:items){
+        if(item.kind==StatementKind::ReturnValue)return true;
+        if(has_return(item.body)||has_return(item.else_body))return true;
+       }
+       return false;
+      };
+      statement.has_return=has_return(statement.body);
+      if(statement.is_empty&&statement.has_return)
+       program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
+      for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+     }
+     if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
+     }else if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after inpexecdef closing brace");valid=false;}
    }else{error(program.errors,"expected a known directive or an enabled entry syntax after '$'");valid=false;}
-  }else if(match(TokenKind::Identifier,"dofunc")){
+  }else if(match(TokenKind::Identifier,"dofunc")||match(TokenKind::Identifier,"doexec")){
    statement.kind=StatementKind::DoFunction;
-   valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after 'dofunc'");
+   valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after function execution directive");
    if(valid)statement.name=previous().text;
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;

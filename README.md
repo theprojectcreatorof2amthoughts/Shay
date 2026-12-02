@@ -223,12 +223,14 @@ These flags configure the native C++ compiler used by `gshai`; they do not chang
 
 ## Make targets
 
-- `make` — build `gshai`, `shaii`, and `shentrypak`.
+- `make` — run the automatic Shay pre-build check, then build `gshai`, `shaii`, and `shentrypak`.
 - `make run PROGRAM=examples/hello.shay` — interpret a source file.
-- `make check PROGRAM=examples/hello.shay` — syntax-check a source file.
-- `make compile PROGRAM=examples/hello.shay` — emit a `.sho` object.
-- `make executable PROGRAM=examples/hello.shay` — emit a standalone executable.
-- `make test` — run interpreter and compiler regression tests.
+- `make check PROGRAM=examples/hello.shay` — validate project sources, then check the selected source file.
+- `make compile PROGRAM=examples/hello.shay` — validate project sources, then emit a `.sho` object.
+- `make executable PROGRAM=examples/hello.shay` — validate project sources, then emit a standalone executable.
+- `make test` — validate project sources, then run interpreter and compiler regression tests.
+
+Before building the compiler or entry packer, Make runs `shaii --check` on every project `.shay` source. The check follows each source's imports, enabled entry packages, and referenced resources; it reports file-and-line diagnostics and stops the build if any source fails. Generated `build`, `.git`, `node_modules`, and `.venv` directories are excluded. Set `SHAY_CHECK_ROOT=src` (or another source directory) to narrow the scan. Check-only mode does not run applications or mutate files/directories.
 
 ## Architecture
 

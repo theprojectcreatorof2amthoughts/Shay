@@ -166,11 +166,18 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
     validate_expression_names(ctx,file,s.line,s.value,locals,"numeric initializer");
     locals.insert(s.name);
    }else if(s.kind==shay::StatementKind::ForLoop){
-    auto loopLocals=locals;loopLocals.insert(s.name);
-    validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
-    validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
-    validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
-    validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+    if(s.is_app_launch){
+     if(!s.error_category.empty()){}else validate_condition_names(ctx,file,s.line,s.condition,locals,"dothis condition");
+     if(!ctx.functions.count(s.name))diagnose(ctx,file,s.line,"unknown inpexecdef callback '"+s.name+"'");
+     else if(!ctx.functions[s.name].parameters.empty())diagnose(ctx,file,s.line,"doexec callbacks must be declared without parameters");
+     validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
+    }else{
+     auto loopLocals=locals;loopLocals.insert(s.name);
+     validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
+     validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
+     validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
+     validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+    }
    }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
    validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
@@ -201,7 +208,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    if(!ctx.classes.count(s.name))diagnose(ctx,file,s.line,"unknown class '"+s.name+"' inside "+bodyLabel);
   }else if(s.kind==shay::StatementKind::LogText&&(!ctx.log_file_name_set&&!ctx.log_file_extension_set)){
    diagnose(ctx,file,s.line,"'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use");
-  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable){
+  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable&&s.kind!=shay::StatementKind::RegistryExec&&s.kind!=shay::StatementKind::RegistryCheck){
    diagnose(ctx,file,s.line,"unsupported statement inside function body");
   }
  }
@@ -290,7 +297,7 @@ void load_file(const fs::path&input,BuildContext&ctx){
    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; 'fileread' is not allowed");continue;}
    if(ctx.variables.insert(s.name).second)ctx.variable_declarations.emplace_back(input,s);
   }else if(s.kind==shay::StatementKind::DeclareFunction){
-   if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");continue;}
+   if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration&&!s.is_input_exec_definition){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");continue;}
    if(ctx.functions.count(s.name)){diagnose(ctx,input,s.line,"function '"+s.name+"' is already declared");continue;}
    ctx.functions.emplace(s.name,s);
    ctx.pending_function_validation.emplace_back(input,s);
@@ -322,11 +329,18 @@ void load_file(const fs::path&input,BuildContext&ctx){
    else if(!ctx.classes.count(s.name))diagnose(ctx,input,s.line,"unknown class '"+s.name+"'");
   }else if(s.kind==shay::StatementKind::ForLoop){
    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; forlp is not allowed");continue;}
-   std::unordered_set<std::string> loop_locals{s.name};
-   validate_expression_names(ctx,input,s.line,s.value,loop_locals,"forlp initialization");
-   validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
-   validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
-   validate_body(ctx,input,s.body,loop_locals,"forlp block");
+   if(s.is_app_launch){
+    if(s.error_category.empty())validate_condition_names(ctx,input,s.line,s.condition,{},"dothis condition");
+    if(!ctx.functions.count(s.name))diagnose(ctx,input,s.line,"unknown inpexecdef callback '"+s.name+"'");
+    else if(!ctx.functions[s.name].parameters.empty())diagnose(ctx,input,s.line,"doexec callbacks must be declared without parameters");
+    validate_body(ctx,input,s.body,{},"dothis block");
+   }else{
+    std::unordered_set<std::string> loop_locals{s.name};
+    validate_expression_names(ctx,input,s.line,s.value,loop_locals,"forlp initialization");
+    validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
+    validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
+    validate_body(ctx,input,s.body,loop_locals,"forlp block");
+   }
   }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
@@ -598,10 +612,28 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"{ std::error_code ec; std::filesystem::create_directories("<<cpp_string(s.path)<<",ec); if(ec) throw ShayError("<<cpp_string("io")<<", "<<cpp_string("cannot create directory '"+s.path+"'")<<", "<<s.line<<"); shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<"); }\n";break;
    case shay::StatementKind::DirectoryExists:
     out<<indent<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<indent<<"if(shay_run_process("<<cpp_string("reg")<<", {"<<cpp_string("import")<<", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+#else
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<indent<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\n";
+    break;
    case shay::StatementKind::ProcessRun:{
-    out<<indent<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
-    for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
-    out<<"})) + "<<cpp_string("\n")<<").c_str());\n";
+    if(s.is_app_launch){
+     out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
+     for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
+     out<<"}); if(shay_launch_status!=0) throw ShayError("<<cpp_string("process")<<", "<<cpp_string("application launch failed: "+s.path)<<", "<<s.line<<"); }\n";
+    }else{
+     out<<indent<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
+     for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
+     out<<"})) + "<<cpp_string("\n")<<").c_str());\n";
+    }
     break;
    }
    case shay::StatementKind::ThrowError:
@@ -623,13 +655,21 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
     out<<"\n";break;
       case shay::StatementKind::ForLoop:{
+    if(s.is_app_launch){
+     out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); ";
+     if(!s.error_category.empty())out<<"if(shay_launch_status!=0) shay_failures["<<cpp_string(s.error_category)<<"]="<<cpp_string("application launch failed: "+s.path)<<"; else shay_failures.erase("<<cpp_string(s.error_category)<<"); ";
+     out<<"if("<<cpp_condition(s.condition)<<") {\n";
+     emit_body(out,s.body,ctx,indent+"  ",function_name);
+     out<<indent<<"} if(shay_launch_status==0) { shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\n";
+     break;
+    }
     std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
     const std::string tail=s.update.substr(s.name.size());
     const char operation=tail.empty()?'?':tail.front();
     const std::string operand=tail.size()>1?tail.substr(1):"0";
     const std::string left="shay_number(values,"+cpp_string(s.name)+")";
-     const std::string right=cpp_expression(operand);
-     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+    const std::string right=cpp_expression(operand);
+    const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
     out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
     out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
     emit_body(out,s.body,ctx,indent+"  ",function_name);
@@ -679,7 +719,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -708,6 +748,38 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
 
        "static std::string shay_interpolate(const std::string& source,const std::unordered_map<std::string,std::string>& values){std::string result;for(std::size_t i=0;i<source.size();){if(i+1<source.size()&&source[i]=='+'&&source[i+1]=='_'){auto end=source.find(\"_+\",i+2);if(end!=std::string::npos){std::string name=source.substr(i+2,end-i-2);bool valid=!name.empty()&&((name[0]>='A'&&name[0]<='Z')||(name[0]>='a'&&name[0]<='z')||name[0]=='_');for(std::size_t j=1;valid&&j<name.size();++j){char c=name[j];valid=(c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';}if(valid){auto value=values.find(name);if(value==values.end())throw std::runtime_error(\"unknown interpolation variable '\"+name+\"'\");result+=(!value->second.empty()&&value->second[0]==2?std::string(\"undef\"):value->second);i=end+2;continue;}}}result.push_back(source[i++]);}return result;}\n"
        "static void shay_runtime_write(const char* text) { if(text){if(shay_ui_capture)shay_ui_capture->append(text);else{std::fputs(text,stdout);std::fflush(stdout);}} }\n";
+ out << R"SHAY(
+#ifdef _WIN32
+static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,REGSAM view,unsigned depth=0){
+ if(depth>256)return;
+ HKEY key=nullptr;
+ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|view,&key)!=ERROR_SUCCESS)return;
+ DWORD count=0,maxname=0,maxdata=0,subcount=0,maxsub=0;
+ RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subcount,&maxsub,nullptr,&count,&maxname,&maxdata,nullptr,nullptr);
+ std::vector<char> name(static_cast<std::size_t>(maxname)+2);
+ std::vector<BYTE> data(std::max<DWORD>(maxdata,sizeof(DWORD)));
+ for(DWORD i=0;i<count;++i){DWORD nl=static_cast<DWORD>(name.size()),dl=static_cast<DWORD>(data.size()),type=0;
+  if(RegEnumValueA(key,i,name.data(),&nl,nullptr,&type,data.data(),&dl)==ERROR_SUCCESS&&type==REG_DWORD&&dl==sizeof(DWORD)){DWORD v=0;std::memcpy(&v,data.data(),sizeof(v));found.insert(v);}
+ }
+ std::vector<char> child(static_cast<std::size_t>(maxsub)+2);
+ for(DWORD i=0;i<subcount;++i){DWORD nl=static_cast<DWORD>(child.size());
+  if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,view,depth+1);
+ }
+ RegCloseKey(key);
+}
+static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&values){
+ std::unordered_set<std::uint32_t> found;
+ const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG,HKEY_PERFORMANCE_DATA};
+ const REGSAM views[]={KEY_WOW64_64KEY,KEY_WOW64_32KEY};
+ for(HKEY root:roots)for(REGSAM view:views)shay_collect_registry_dwords(root,"",found,view);
+ for(auto value:values)if(!found.count(value))return false;
+ return true;
+}
+#else
+static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){return false;}
+#endif
+)SHAY";
+
  if(ctx.has_python_blocks){
   out<<"static const std::vector<std::pair<std::string,std::string>> shay_pyinit_resources = {\n";
   for(const auto&resource:ctx.pyinit_resources){
@@ -801,6 +873,14 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     break;
    }
    case shay::StatementKind::ForLoop:{
+     if(s.is_app_launch){
+      out<<" { const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); ";
+      if(!s.error_category.empty())out<<"if(shay_launch_status!=0) shay_failures["<<cpp_string(s.error_category)<<"]="<<cpp_string("application launch failed: "+s.path)<<"; else shay_failures.erase("<<cpp_string(s.error_category)<<"); ";
+      out<<"if("<<cpp_condition(s.condition)<<") {\n";
+      emit_body(out,s.body,ctx,"   ");
+      out<<" } if(shay_launch_status==0) { shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\n";
+      break;
+     }
      std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
      const std::string tail=s.update.substr(s.name.size());
      const char operation=tail.empty()?'?':tail.front();
@@ -813,7 +893,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
      emit_body(out,s.body,ctx,"   ");
      out<<"  }\n }\n";break;
     }
-    case shay::StatementKind::MapSet:
+case shay::StatementKind::MapSet:
    case shay::StatementKind::MapRemove:
    case shay::StatementKind::SetAdd:
    case shay::StatementKind::SetRemove:
@@ -856,10 +936,28 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     out<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
    case shay::StatementKind::PythonBlock:
     out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<"if(shay_run_process("<<cpp_string("reg")<<", {"<<cpp_string("import")<<", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+#else
+    out<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\n";
+    break;
    case shay::StatementKind::ProcessRun:{
-    out<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
-    for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
-    out<<"})) + "<<cpp_string("\n")<<").c_str());\n";
+    if(s.is_app_launch){
+     out<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
+     for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
+     out<<"}); if(shay_launch_status!=0) throw ShayError("<<cpp_string("process")<<", "<<cpp_string("application launch failed: "+s.path)<<", "<<s.line<<"); }\n";
+    }else{
+     out<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
+     for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
+     out<<"})) + "<<cpp_string("\n")<<").c_str());\n";
+    }
     break;
    }
    case shay::StatementKind::ThrowError:
@@ -1206,12 +1304,12 @@ int main(int argc,char**argv){
  if(use_msvc){
   arguments={cxx,"/nologo","/std:c++20","/EHsc",optimization=="0"?"/Od":"/O2","/W0"};
   if(object_mode){arguments.push_back("/c");arguments.push_back(temp.string());arguments.push_back("/Fo:"+output.string());}
-  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");arguments.push_back("/Fe:"+output.string());}
+  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");if(!object_mode)arguments.push_back("Advapi32.lib");arguments.push_back("/Fe:"+output.string());}
  }else{
   arguments={cxx,"-std=c++20","-O"+optimization,"-w"};
   if(object_mode)arguments.push_back("-c");
   arguments.push_back(temp.string());
-  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");
+  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");if(!object_mode)arguments.push_back("-ladvapi32");
   arguments.push_back("-o");arguments.push_back(output.string());
  }
  std::vector<const char*> compiler_argv;compiler_argv.reserve(arguments.size()+1);

@@ -11,8 +11,13 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #ifdef _WIN32
 #include <process.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -88,6 +93,41 @@ bool interpolate_string(const std::string&source,const Context&ctx,const NumberS
  }
  return true;
 }
+#ifdef _WIN32
+bool collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,REGSAM view,unsigned depth=0){
+ if(depth>256)return true;
+ HKEY key=nullptr;
+ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|view,&key)!=ERROR_SUCCESS)return true;
+ DWORD value_count=0,max_value_name=0,max_value_data=0,subkey_count=0,max_subkey_name=0;
+ RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subkey_count,&max_subkey_name,nullptr,&value_count,&max_value_name,&max_value_data,nullptr,nullptr);
+ std::vector<char> value_name(static_cast<std::size_t>(max_value_name)+2);
+ std::vector<BYTE> value_data(std::max<DWORD>(max_value_data,sizeof(DWORD)));
+ for(DWORD i=0;i<value_count;++i){
+  DWORD name_len=static_cast<DWORD>(value_name.size()),data_len=static_cast<DWORD>(value_data.size()),type=0;
+  if(RegEnumValueA(key,i,value_name.data(),&name_len,nullptr,&type,value_data.data(),&data_len)==ERROR_SUCCESS&&type==REG_DWORD&&data_len==sizeof(DWORD)){
+   DWORD value=0;std::memcpy(&value,value_data.data(),sizeof(value));found.insert(value);
+  }
+ }
+ std::vector<char> child_name(static_cast<std::size_t>(max_subkey_name)+2);
+ for(DWORD i=0;i<subkey_count;++i){
+  DWORD name_len=static_cast<DWORD>(child_name.size());
+  if(RegEnumKeyExA(key,i,child_name.data(),&name_len,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)
+   collect_registry_dwords(key,std::string(child_name.data(),name_len),found,view,depth+1);
+ }
+ RegCloseKey(key);return true;
+}
+bool registry_has_all_dwords(const std::vector<std::string>&hex_values){
+ std::unordered_set<std::uint32_t> found;
+ const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG,HKEY_PERFORMANCE_DATA};
+ const REGSAM views[]={KEY_WOW64_64KEY,KEY_WOW64_32KEY};
+ for(HKEY root:roots)for(REGSAM view:views)collect_registry_dwords(root,"",found,view);
+ for(const auto&text:hex_values){
+  const auto value=static_cast<std::uint32_t>(std::stoull(text,nullptr,16));
+  if(!found.count(value))return false;
+ }
+ return true;
+}
+#endif
 int run_process(const std::string&program,const std::vector<std::string>&arguments){
  std::vector<std::string> storage;storage.reserve(arguments.size()+1);storage.push_back(program);
  storage.insert(storage.end(),arguments.begin(),arguments.end());
@@ -294,8 +334,24 @@ auto set=ctx.sets.find(name);
     }
     break;
    }
+   case shay::StatementKind::RegistryExec:{
+#ifdef _WIN32
+    if(!ctx.check_only&&run_process("reg",{"import",s.path})!=0){failure="registry: failed to import '"+s.path+"'";success=false;}
+#else
+    failure="registry: '$regist exec' is available only with wininit on Windows";success=false;
+#endif
+    break;
+   }
+   case shay::StatementKind::RegistryCheck:{
+#ifdef _WIN32
+    if(!ctx.check_only&&!registry_has_all_dwords(s.hex_values)){failure="registry: one or more requested DWORD values were not found";success=false;}
+#else
+    failure="registry: '$doifhex' is available only with wininit on Windows";success=false;
+#endif
+    break;
+   }
    case shay::StatementKind::ProcessRun:{
-    if(!ctx.check_only){const int exit_code=run_process(s.path,s.arguments);shay_runtime_write((std::to_string(exit_code)+"\n").c_str());}
+    if(!ctx.check_only){const int exit_code=run_process(s.path,s.arguments);if(!s.is_app_launch)shay_runtime_write((std::to_string(exit_code)+"\n").c_str());else if(exit_code!=0){ctx.error_category="process";ctx.error_message="application launch failed: "+s.path;ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}}
     break;
    }
    case shay::StatementKind::PythonBlock:{
@@ -315,25 +371,31 @@ auto set=ctx.sets.find(name);
    }
    case shay::StatementKind::FileWrite:
    case shay::StatementKind::FileAppend:{
-    const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
-    std::ofstream output(s.path,mode);
-    if(!output){ctx.error_category="io";ctx.error_message="cannot write file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;break;}
-    output<<s.value;
-    if(!output){ctx.error_category="io";ctx.error_message="failed while writing file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    if(!ctx.check_only){
+     const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
+     std::ofstream output(s.path,mode);
+     if(!output){ctx.error_category="io";ctx.error_message="cannot write file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;break;}
+     output<<s.value;
+     if(!output){ctx.error_category="io";ctx.error_message="failed while writing file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    }
     break;
    }
    case shay::StatementKind::FileExists:
     if(!ctx.check_only)shay_runtime_write(fs::exists(s.path)?"true\n":"false\n");
     break;
    case shay::StatementKind::FileDelete:{
-    std::error_code ec;const bool removed=fs::remove(s.path,ec);
-    if(ec||!removed){ctx.error_category="io";ctx.error_message="cannot delete file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    if(!ctx.check_only){
+     std::error_code ec;const bool removed=fs::remove(s.path,ec);
+     if(ec||!removed){ctx.error_category="io";ctx.error_message="cannot delete file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    }
     break;
    }
    case shay::StatementKind::DirectoryCreate:{
-    std::error_code ec;fs::create_directories(s.path,ec);
-    if(ec){ctx.error_category="io";ctx.error_message="cannot create directory '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
-    else if(!ctx.check_only)shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    if(!ctx.check_only){
+     std::error_code ec;fs::create_directories(s.path,ec);
+     if(ec){ctx.error_category="io";ctx.error_message="cannot create directory '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+     else shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    }
     break;
    }
    case shay::StatementKind::DirectoryExists:
@@ -375,6 +437,23 @@ auto set=ctx.sets.find(name);
     break;
    }
    case shay::StatementKind::ForLoop:{
+    if(s.is_app_launch){
+     if(ctx.check_only)break;
+     const int launch_status=run_process(s.path,{});
+     if(!s.error_category.empty()){
+      if(launch_status!=0)ctx.failures[s.error_category]="application launch failed: "+s.path;
+      else ctx.failures.erase(s.error_category);
+     }
+     bool do_action=false;std::string condition_error;
+     if(!evaluate_condition(s.condition,scope,ctx,{},do_action,condition_error)){failure="invalid dothis condition: "+condition_error;success=false;break;}
+     if(do_action&&!execute_statements(s.body,ctx,file,scope,failure)){success=false;break;}
+     if(launch_status==0){
+      if(!ctx.functions.count(s.name)){failure="unknown inpexecdef callback '"+s.name+"'";success=false;}
+      else if(!ctx.functions[s.name].parameters.empty()){failure="doexec callbacks must be declared without parameters";success=false;}
+      else{shay::Statement call;call.name=s.name;if(!call_function(call,ctx,file,scope)){failure=ctx.failures[s.name];success=false;}}
+     }
+     break;
+    }
     double initial=0;std::string error;
     if(!evaluate(s.value,scope,initial,error)){failure="invalid forlp initialization: "+error;success=false;break;}
     const bool integer=s.type_annotation=="integer";
@@ -634,7 +713,7 @@ void execute_file(const fs::path&input,Context&ctx){
     ctx.log_file_name_set=true;break;
    }
    case shay::StatementKind::DeclareFunction:
-    if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");break;}
+    if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration&&!s.is_input_exec_definition){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");break;}
     if(ctx.functions.count(s.name))diagnose(ctx,input,s.line,"function '"+s.name+"' is already declared");
     else ctx.functions.emplace(s.name,s);
     break;
@@ -774,8 +853,28 @@ auto set=ctx.sets.find(name);
     }
     break;
    }
+   case shay::StatementKind::RegistryExec:{
+#ifdef _WIN32
+    if(!ctx.check_only&&run_process("reg",{"import",s.path})!=0)diagnose(ctx,input,s.line,"registry: failed to import '"+s.path+"'");
+#else
+    diagnose(ctx,input,s.line,"registry: '$regist exec' is available only with wininit on Windows");
+#endif
+    break;
+   }
+   case shay::StatementKind::RegistryCheck:{
+#ifdef _WIN32
+    if(!ctx.check_only&&!registry_has_all_dwords(s.hex_values))diagnose(ctx,input,s.line,"registry: one or more requested DWORD values were not found");
+#else
+    diagnose(ctx,input,s.line,"registry: '$doifhex' is available only with wininit on Windows");
+#endif
+    break;
+   }
    case shay::StatementKind::ProcessRun:
-    if(!ctx.check_only){const int exit_code=run_process(s.path,s.arguments);shay_runtime_write((std::to_string(exit_code)+"\n").c_str());}
+    if(!ctx.check_only){
+     const int exit_code=run_process(s.path,s.arguments);
+     if(s.is_app_launch){if(exit_code!=0)diagnose(ctx,input,s.line,"application launch failed: "+s.path);}
+     else shay_runtime_write((std::to_string(exit_code)+"\n").c_str());
+    }
     break;
    case shay::StatementKind::PythonBlock:{
     std::string pythonFailure;
@@ -792,25 +891,31 @@ auto set=ctx.sets.find(name);
    }
    case shay::StatementKind::FileWrite:
    case shay::StatementKind::FileAppend:{
-    const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
-    std::ofstream output(s.path,mode);
-    if(!output){diagnose(ctx,input,s.line,"io: cannot write file '"+s.path+"'");break;}
-    output<<s.value;
-    if(!output)diagnose(ctx,input,s.line,"io: failed while writing file '"+s.path+"'");
+    if(!ctx.check_only){
+     const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
+     std::ofstream output(s.path,mode);
+     if(!output){diagnose(ctx,input,s.line,"io: cannot write file '"+s.path+"'");break;}
+     output<<s.value;
+     if(!output)diagnose(ctx,input,s.line,"io: failed while writing file '"+s.path+"'");
+    }
     break;
    }
    case shay::StatementKind::FileExists:
     if(!ctx.check_only)shay_runtime_write(fs::exists(s.path)?"true\n":"false\n");
     break;
    case shay::StatementKind::FileDelete:{
-    std::error_code ec;const bool removed=fs::remove(s.path,ec);
-    if(ec||!removed)diagnose(ctx,input,s.line,"io: cannot delete file '"+s.path+"'");
+    if(!ctx.check_only){
+     std::error_code ec;const bool removed=fs::remove(s.path,ec);
+     if(ec||!removed)diagnose(ctx,input,s.line,"io: cannot delete file '"+s.path+"'");
+    }
     break;
    }
    case shay::StatementKind::DirectoryCreate:{
-    std::error_code ec;fs::create_directories(s.path,ec);
-    if(ec)diagnose(ctx,input,s.line,"io: cannot create directory '"+s.path+"'");
-    else if(!ctx.check_only)shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    if(!ctx.check_only){
+     std::error_code ec;fs::create_directories(s.path,ec);
+     if(ec)diagnose(ctx,input,s.line,"io: cannot create directory '"+s.path+"'");
+     else shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    }
     break;
    }
    case shay::StatementKind::DirectoryExists:
