@@ -641,6 +641,12 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
     out<<"\n";break;
       case shay::StatementKind::ForLoop:{
+    if(s.is_app_launch){
+     out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); if(shay_launch_status!=0){ shay_failures["<<cpp_string(s.condition)<<"]="<<cpp_string("application launch failed: "+s.path)<<";\\n";
+     emit_body(out,s.body,ctx,indent+"  ",function_name);
+     out<<indent<<"} else { shay_failures.erase("<<cpp_string(s.condition)<<"); shay_handled_failures.erase("<<cpp_string(s.condition)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\\n";
+     break;
+    }
     std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
     const std::string tail=s.update.substr(s.name.size());
     const char operation=tail.empty()?'?':tail.front();
@@ -825,6 +831,12 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     break;
    }
    case shay::StatementKind::ForLoop:{
+     if(s.is_app_launch){
+      out<<" { const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); if(shay_launch_status!=0){ shay_failures["<<cpp_string(s.condition)<<"]="<<cpp_string("application launch failed: "+s.path)<<";\\n";
+      emit_body(out,s.body,ctx,"  ");
+      out<<" } else { shay_failures.erase("<<cpp_string(s.condition)<<"); shay_handled_failures.erase("<<cpp_string(s.condition)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\\n";
+      break;
+     }
      std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
      const std::string tail=s.update.substr(s.name.size());
      const char operation=tail.empty()?'?':tail.front();
