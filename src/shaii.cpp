@@ -371,25 +371,31 @@ auto set=ctx.sets.find(name);
    }
    case shay::StatementKind::FileWrite:
    case shay::StatementKind::FileAppend:{
-    const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
-    std::ofstream output(s.path,mode);
-    if(!output){ctx.error_category="io";ctx.error_message="cannot write file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;break;}
-    output<<s.value;
-    if(!output){ctx.error_category="io";ctx.error_message="failed while writing file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    if(!ctx.check_only){
+     const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
+     std::ofstream output(s.path,mode);
+     if(!output){ctx.error_category="io";ctx.error_message="cannot write file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;break;}
+     output<<s.value;
+     if(!output){ctx.error_category="io";ctx.error_message="failed while writing file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    }
     break;
    }
    case shay::StatementKind::FileExists:
     if(!ctx.check_only)shay_runtime_write(fs::exists(s.path)?"true\n":"false\n");
     break;
    case shay::StatementKind::FileDelete:{
-    std::error_code ec;const bool removed=fs::remove(s.path,ec);
-    if(ec||!removed){ctx.error_category="io";ctx.error_message="cannot delete file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    if(!ctx.check_only){
+     std::error_code ec;const bool removed=fs::remove(s.path,ec);
+     if(ec||!removed){ctx.error_category="io";ctx.error_message="cannot delete file '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+    }
     break;
    }
    case shay::StatementKind::DirectoryCreate:{
-    std::error_code ec;fs::create_directories(s.path,ec);
-    if(ec){ctx.error_category="io";ctx.error_message="cannot create directory '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
-    else if(!ctx.check_only)shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    if(!ctx.check_only){
+     std::error_code ec;fs::create_directories(s.path,ec);
+     if(ec){ctx.error_category="io";ctx.error_message="cannot create directory '"+s.path+"'";ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}
+     else shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    }
     break;
    }
    case shay::StatementKind::DirectoryExists:
@@ -885,25 +891,31 @@ auto set=ctx.sets.find(name);
    }
    case shay::StatementKind::FileWrite:
    case shay::StatementKind::FileAppend:{
-    const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
-    std::ofstream output(s.path,mode);
-    if(!output){diagnose(ctx,input,s.line,"io: cannot write file '"+s.path+"'");break;}
-    output<<s.value;
-    if(!output)diagnose(ctx,input,s.line,"io: failed while writing file '"+s.path+"'");
+    if(!ctx.check_only){
+     const auto mode=std::ios::binary|(s.kind==shay::StatementKind::FileAppend?std::ios::app:std::ios::trunc);
+     std::ofstream output(s.path,mode);
+     if(!output){diagnose(ctx,input,s.line,"io: cannot write file '"+s.path+"'");break;}
+     output<<s.value;
+     if(!output)diagnose(ctx,input,s.line,"io: failed while writing file '"+s.path+"'");
+    }
     break;
    }
    case shay::StatementKind::FileExists:
     if(!ctx.check_only)shay_runtime_write(fs::exists(s.path)?"true\n":"false\n");
     break;
    case shay::StatementKind::FileDelete:{
-    std::error_code ec;const bool removed=fs::remove(s.path,ec);
-    if(ec||!removed)diagnose(ctx,input,s.line,"io: cannot delete file '"+s.path+"'");
+    if(!ctx.check_only){
+     std::error_code ec;const bool removed=fs::remove(s.path,ec);
+     if(ec||!removed)diagnose(ctx,input,s.line,"io: cannot delete file '"+s.path+"'");
+    }
     break;
    }
    case shay::StatementKind::DirectoryCreate:{
-    std::error_code ec;fs::create_directories(s.path,ec);
-    if(ec)diagnose(ctx,input,s.line,"io: cannot create directory '"+s.path+"'");
-    else if(!ctx.check_only)shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    if(!ctx.check_only){
+     std::error_code ec;fs::create_directories(s.path,ec);
+     if(ec)diagnose(ctx,input,s.line,"io: cannot create directory '"+s.path+"'");
+     else shay_runtime_write(fs::is_directory(s.path)?"true\n":"false\n");
+    }
     break;
    }
    case shay::StatementKind::DirectoryExists:
