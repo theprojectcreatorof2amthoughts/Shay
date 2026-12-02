@@ -55,12 +55,12 @@ $(BUILD_DIR)/runtime.o: src/runtime.c src/runtime.h | $(BUILD_DIR)/.dir
 $(INTERPRETER): $(INTERPRETER_OBJECT) $(FRONTEND_OBJECTS) $(RUNTIME_OBJECT)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
-$(COMPILER_OBJECT): pre-build-check
+$(COMPILER_OBJECT): | pre-build-check
 
-$(COMPILER): pre-build-check $(COMPILER_OBJECT) $(FRONTEND_OBJECTS)
+$(COMPILER): $(COMPILER_OBJECT) $(FRONTEND_OBJECTS) | pre-build-check
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
-$(ENTRY_PACKER): pre-build-check src/shentrypak.cpp src/shaye.hpp src/useentry.hpp src/lexer.hpp src/parser.hpp $(FRONTEND_OBJECTS) | $(BUILD_DIR)/.dir
+$(ENTRY_PACKER): src/shentrypak.cpp src/shaye.hpp src/useentry.hpp src/lexer.hpp src/parser.hpp $(FRONTEND_OBJECTS) | pre-build-check $(BUILD_DIR)/.dir
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc src/shentrypak.cpp $(FRONTEND_OBJECTS) $(LDFLAGS) $(LDLIBS) -o "$@"
 
 -include $(DEPFILES)
