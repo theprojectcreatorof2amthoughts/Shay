@@ -262,7 +262,7 @@ Program Parser::parse(){
      }
     }
    }else if(match(TokenKind::Identifier,"execapp")){
-    statement.kind=StatementKind::ProcessRun;
+    statement.kind=StatementKind::ProcessRun;statement.is_app_launch=true;
     if(match(TokenKind::String))statement.path=previous().text;
     else{
      while(peek().kind!=TokenKind::End&&peek().kind!=TokenKind::Newline&&
