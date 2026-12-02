@@ -352,8 +352,9 @@ Program Parser::parse(){
     valid=consume(TokenKind::Symbol,"!",program.errors,"expected '!' before the class name");
     if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected a class name after '!'");
     if(valid)statement.name="!"+previous().text;
-   }else if(match(TokenKind::Identifier,"declr")){
-    const bool entry_syntax_declaration=previous().text!="declr";
+   }else if(match(TokenKind::Identifier,"declr")||match(TokenKind::Identifier,"inpexecdef")){
+    const bool input_exec_definition=previous().text=="inpexecdef";
+    const bool entry_syntax_declaration=previous().text!="declr"&&!input_exec_definition;
     statement.kind=StatementKind::DeclareFunction;
     statement.entry_syntax_declaration=entry_syntax_declaration;
     if(valid)valid=consume(TokenKind::Identifier,"",program.errors,entry_syntax_declaration?"expected a function name after entry syntax":"expected a function name after '$declr'");
@@ -370,9 +371,27 @@ Program Parser::parse(){
     }
     if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after function parameters");
     if(valid)statement.is_empty=match(TokenKind::Identifier,"isemp");
-    if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
-    if(peek().kind==TokenKind::Newline)++current_;
-    while(match(TokenKind::Newline)){}
+    if(valid&&input_exec_definition){
+     if(peek().kind!=TokenKind::Newline){error(program.errors,"expected a newline before the inpexecdef body");valid=false;}
+     if(peek().kind==TokenKind::Newline)++current_;
+     while(match(TokenKind::Newline)){}
+     if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' to open inpexecdef body");
+     std::vector<Token> bodyTokens;bool foundBrace=false;int braceDepth=1;
+     while(valid&&!atEnd()){
+      if(match(TokenKind::Symbol,"{")){++braceDepth;bodyTokens.push_back(previous());continue;}
+      if(match(TokenKind::Symbol,"}")){--braceDepth;if(braceDepth==0){foundBrace=true;break;}bodyTokens.push_back(previous());continue;}
+      bodyTokens.push_back(peek());++current_;
+     }
+     if(!foundBrace){error(program.errors,"expected '}' to close inpexecdef body");valid=false;}
+     bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+     Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
+     statement.body=std::move(nestedProgram.statements);
+     for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+    }else{
+     if(valid&&peek().kind!=TokenKind::Newline){error(program.errors,"expected 'isemp' or a newline after function declaration");valid=false;}
+     if(peek().kind==TokenKind::Newline)++current_;
+     while(match(TokenKind::Newline)){}
+    }
     if(valid&&match(TokenKind::Identifier,"forw")){
      statement.has_return=true;
      statement.value=collect_expression(tokens_,current_,"",valid);
@@ -408,9 +427,9 @@ Program Parser::parse(){
     }
     if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
    }else{error(program.errors,"expected a known directive or an enabled entry syntax after '$'");valid=false;}
-  }else if(match(TokenKind::Identifier,"dofunc")){
+  }else if(match(TokenKind::Identifier,"dofunc")||match(TokenKind::Identifier,"doexec")){
    statement.kind=StatementKind::DoFunction;
-   valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after 'dofunc'");
+   valid=consume(TokenKind::Identifier,"",program.errors,"expected a function name after function execution directive");
    if(valid)statement.name=previous().text;
   }else if(match(TokenKind::Identifier,"brew")){
    statement.kind=StatementKind::Declare;
