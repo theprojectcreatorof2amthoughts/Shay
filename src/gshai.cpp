@@ -612,6 +612,18 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"{ std::error_code ec; std::filesystem::create_directories("<<cpp_string(s.path)<<",ec); if(ec) throw ShayError("<<cpp_string("io")<<", "<<cpp_string("cannot create directory '"+s.path+"'")<<", "<<s.line<<"); shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<"); }\n";break;
    case shay::StatementKind::DirectoryExists:
     out<<indent<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<indent<<"if(shay_run_process("<<cpp_string("reg")<<", {"<<cpp_string("import")<<", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+#else
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<indent<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\n";
+    break;
    case shay::StatementKind::ProcessRun:{
     if(s.is_app_launch){
      out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
@@ -923,6 +935,18 @@ case shay::StatementKind::MapSet:
     out<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
    case shay::StatementKind::PythonBlock:
     out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<indent<<"if(shay_run_process("<<cpp_string("reg")<<", {"<<cpp_string("import")<<", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+#else
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<indent<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\n";
+    break;
    case shay::StatementKind::ProcessRun:{
     if(s.is_app_launch){
      out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
