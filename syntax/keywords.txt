@@ -22,3 +22,8 @@ false
 logit
 $logindxfl
 $logindxnm
+$entrysyndef
+$entrysyn
+$regint
+$regdec
+forlp
