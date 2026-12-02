@@ -19,6 +19,38 @@ pass "shaii interpreter version"
 "$GSHAI" --version | grep -q 'gshai' || fail "compiler version"
 pass "gshai compiler version"
 
+
+# The linker rejects .sho objects when a later object provides a variable
+# that an earlier object reads before defining it.
+cat > "$TMP/shared-order.shaii" <<'EOF'
+$classfunc !serial
+    $declrmthd ask
+        inpvarforw/>sn "Serial: "
+    finish
+finish
+EOF
+cat > "$TMP/shared-order-provider.shay" <<'EOF'
+$shaiiport "shared-order.shaii"
+inpvarforw/>sn "Serial: "
+EOF
+cat > "$TMP/shared-order-consumer.shay" <<'EOF'
+$shaiiport "shared-order.shaii"
+ifit sn == "112233445"
+    instxt/>"serial accepted"
+exec
+EOF
+"$GSHAI" -ob "$TMP/shared-order-provider.sho" "$TMP/shared-order-provider.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile .sho provider"; }
+"$GSHAI" -ob "$TMP/shared-order-consumer.sho" "$TMP/shared-order-consumer.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile .sho consumer"; }
+[ -f "$TMP/shared-order-provider.sho.shaydeps" ] || fail "provider dependency metadata"
+[ -f "$TMP/shared-order-consumer.sho.shaydeps" ] || fail "consumer dependency metadata"
+"$GSHAI" -o "$TMP/shared-order-correct" "$TMP/shared-order-provider.sho" "$TMP/shared-order-consumer.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link correctly ordered .sho objects"; }
+if "$GSHAI" -o "$TMP/shared-order-reversed" "$TMP/shared-order-consumer.sho" "$TMP/shared-order-provider.sho" >"$TMP/out" 2>"$TMP/err"; then
+ fail "linker accepted .sho objects with a read-before-provider dependency"
+fi
+grep -q ".sho order error" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing .sho order diagnostic"; }
+grep -q "shared variable 'sn'" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing shared-variable name in .sho order diagnostic"; }
+pass "gshai detects shared-variable dependencies and rejects reversed .sho link order"
+
 cat > "$TMP/string-interpolation.shay" <<'EOF'
 brew name = "Yamen"
 $regint count = 3
