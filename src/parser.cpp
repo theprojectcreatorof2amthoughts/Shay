@@ -281,6 +281,7 @@ Program Parser::parse(){
    }
   }else if(match(TokenKind::Symbol,"$")){
    if(match(TokenKind::Identifier,"regist")){
+    if(!active_entries_.count("wininit")){error(program.errors,"\u0027$regist exec\u0027 requires \u0027$useentry wininit\u0027");valid=false;}
     statement.kind=StatementKind::RegistryExec;
     if(valid)valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
     while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline&&!(peek().kind==TokenKind::Symbol&&peek().text==";")){
