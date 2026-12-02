@@ -65,14 +65,14 @@ $(ENTRY_PACKER): pre-build-check src/shentrypak.cpp src/shaye.hpp src/useentry.h
 
 -include $(DEPFILES)
 
-pre-build-check: pre-build-check
+pre-build-check: $(INTERPRETER)
 	@sh scripts/shay-prebuild-check.sh "$(INTERPRETER)" "$(SHAY_CHECK_ROOT)"
 
 test: build
 	CXX="$(CXX)" sh tests/run.sh ./$(INTERPRETER) ./$(COMPILER) ./$(ENTRY_PACKER)
 	sh tests/entry-install.sh ./$(INTERPRETER) ./$(COMPILER) ./$(ENTRY_PACKER)
 
-check: $(INTERPRETER)
+check: pre-build-check
 	./$(INTERPRETER) --check "$(PROGRAM)"
 
 run: $(INTERPRETER)
