@@ -1128,6 +1128,21 @@ EOF
 if "$SHAII" --check "$TMP/dofunc-arguments.shay" >"$TMP/out" 2>"$TMP/err"; then fail "dofunc accepted arguments"; fi
 pass "dofunc rejects argument syntax"
 
+cat > "$TMP/inpexecdef-callback.shay" <<'EOF'
+$inpexecdef open_file()
+{
+    instxt/>"Input executor callback works"
+}
+$doexec open_file
+EOF
+expected="Input executor callback works"
+out=$("$SHAII" "$TMP/inpexecdef-callback.shay") || fail "interpreter inpexecdef callback"
+[ "$out" = "$expected" ] || fail "interpreter inpexecdef callback output"
+"$GSHAI" -o "$TMP/inpexecdef-callback-app" "$TMP/inpexecdef-callback.shay" || fail "compile inpexecdef callback"
+out=$("$TMP/inpexecdef-callback-app") || fail "run compiled inpexecdef callback"
+[ "$out" = "$expected" ] || fail "compiled inpexecdef callback output"
+pass "inpexecdef braces and doexec callbacks work in interpreter and compiler"
+
 cat > "$TMP/illegal-declr.shay" <<'EOF'
 $declr forbidden()
     instxt/>"This must not run"
