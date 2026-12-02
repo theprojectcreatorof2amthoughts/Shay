@@ -557,7 +557,14 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
      break;
     case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
-    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
+    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";
+    if(!function_name.empty()){
+     bool is_class_method=false;
+     for(const auto&entry:ctx.classes)
+      if(std::find(entry.second.begin(),entry.second.end(),function_name)!=entry.second.end()){is_class_method=true;break;}
+     if(is_class_method)out<<indent<<"global_values["<<cpp_string(s.name)<<"] = values["<<cpp_string(s.name)<<"];\n";
+    }
+    break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
