@@ -154,6 +154,10 @@ void record_object_reads(const std::string&source,const BuildContext&ctx,const s
  for(const auto&name:expression_names(source))
   if(ctx.variables.count(name)&&!written.count(name))dependencies.required.insert(name);
 }
+void record_object_write(const std::string&name,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies){
+ written.insert(name);
+ dependencies.provided.insert(name);
+}
 void analyze_object_function(const std::string&name,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions);
 void analyze_object_class(const std::string&name,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions,std::unordered_set<std::string>&active_classes){
  if(!active_classes.insert(name).second)return;
@@ -167,11 +171,11 @@ void analyze_object_statements(const std::vector<shay::Statement>&statements,con
   switch(s.kind){
    case shay::StatementKind::Declare:
     record_object_reads(s.value,ctx,written,dependencies);
-    written.insert(s.name);
+    record_object_write(s.name,written,dependencies);
     break;
    case shay::StatementKind::InputVariable:
    case shay::StatementKind::FileRead:
-    written.insert(s.name);
+    record_object_write(s.name,written,dependencies);
     break;
    case shay::StatementKind::OutputValue:
     for(const auto&name:s.output_names)
@@ -231,7 +235,7 @@ void analyze_object_statements(const std::vector<shay::Statement>&statements,con
    case shay::StatementKind::SetContains:
     if(ctx.variables.count(s.name)&&!written.count(s.name))dependencies.required.insert(s.name);
     record_object_reads(s.value,ctx,written,dependencies);
-    written.insert(s.name);
+    record_object_write(s.name,written,dependencies);
     break;
    case shay::StatementKind::DeclareFunction:
    case shay::StatementKind::DeclareClass:
@@ -254,7 +258,6 @@ ObjectVariableDependencies collect_object_dependencies(const BuildContext&ctx){
  ObjectVariableDependencies dependencies;
  std::unordered_set<std::string>written,active_functions,active_classes;
  analyze_object_statements(ctx.statements,ctx,written,dependencies,active_functions,active_classes);
- dependencies.provided=std::move(written);
  return dependencies;
 }
 fs::path object_dependency_path(const fs::path&object){
