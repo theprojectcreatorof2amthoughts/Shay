@@ -344,7 +344,7 @@ pass "imported functions can reference globals declared after their import"
 # and remain visible to the caller after $doclass executes the class.
 cat > "$TMP/class-method-input.shaii" <<'EOF'
 $classfunc !serial
-    $declrmthd read
+    $declrmthd serial
         inpvarforw/>sn "Serial Number: "
     finish
 finish
@@ -359,7 +359,7 @@ elseit
 exec
 EOF
 expected="Serial Number: Serial accepted"
-out=$(printf '112233445\\n' | "$SHAII" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
+out=$(printf '112233445\n' | "$SHAII" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
 [ "$out" = "$expected" ] || fail "interpreter class-method input visibility output"
 "$GSHAI" -o "$TMP/class-method-input-app" "$TMP/class-method-input.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile class-method input visibility"; }
 out=$(printf '112233445\\n' | "$TMP/class-method-input-app") || fail "run compiled class-method input visibility"
