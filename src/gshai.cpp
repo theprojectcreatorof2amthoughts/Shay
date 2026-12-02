@@ -697,12 +697,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>
-#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
