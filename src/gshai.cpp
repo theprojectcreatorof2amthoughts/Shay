@@ -750,10 +750,10 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "static void shay_runtime_write(const char* text) { if(text){if(shay_ui_capture)shay_ui_capture->append(text);else{std::fputs(text,stdout);std::fflush(stdout);}} }\n";
  out << R"SHAY(
 #ifdef _WIN32
-static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){
- if(depth>64)return;
- HKEY key=root;bool owned=false;
- if(!subkey.empty()){if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return;owned=true;}
+static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,REGSAM view,unsigned depth=0){
+ if(depth>256)return;
+ HKEY key=nullptr;
+ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|view,&key)!=ERROR_SUCCESS)return;
  DWORD count=0,maxname=0,maxdata=0,subcount=0,maxsub=0;
  RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subcount,&maxsub,nullptr,&count,&maxname,&maxdata,nullptr,nullptr);
  std::vector<char> name(static_cast<std::size_t>(maxname)+2);
@@ -763,14 +763,15 @@ static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std:
  }
  std::vector<char> child(static_cast<std::size_t>(maxsub)+2);
  for(DWORD i=0;i<subcount;++i){DWORD nl=static_cast<DWORD>(child.size());
-  if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,depth+1);
+  if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,view,depth+1);
  }
- if(owned)RegCloseKey(key);
+ RegCloseKey(key);
 }
 static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&values){
  std::unordered_set<std::uint32_t> found;
- const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG};
- for(HKEY root:roots)shay_collect_registry_dwords(root,"",found);
+ const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG,HKEY_PERFORMANCE_DATA};
+ const REGSAM views[]={KEY_WOW64_64KEY,KEY_WOW64_32KEY};
+ for(HKEY root:roots)for(REGSAM view:views)shay_collect_registry_dwords(root,"",found,view);
  for(auto value:values)if(!found.count(value))return false;
  return true;
 }
