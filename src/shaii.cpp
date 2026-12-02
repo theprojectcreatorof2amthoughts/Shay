@@ -708,7 +708,7 @@ void execute_file(const fs::path&input,Context&ctx){
     ctx.log_file_name_set=true;break;
    }
    case shay::StatementKind::DeclareFunction:
-    if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");break;}
+    if(extension!=".shaii"&&file_extension!=".shpak"&&!s.entry_syntax_declaration&&!s.is_input_exec_definition){diagnose(ctx,input,s.line,"'$declr' is only allowed in .shaii files; entry-defined function syntax requires its $useentry");break;}
     if(ctx.functions.count(s.name))diagnose(ctx,input,s.line,"function '"+s.name+"' is already declared");
     else ctx.functions.emplace(s.name,s);
     break;
