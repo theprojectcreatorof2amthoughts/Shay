@@ -362,7 +362,7 @@ expected="Serial Number: Serial accepted"
 out=$(printf '112233445\n' | "$SHAII" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
 [ "$out" = "$expected" ] || fail "interpreter class-method input visibility output"
 "$GSHAI" -o "$TMP/class-method-input-app" "$TMP/class-method-input.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile class-method input visibility"; }
-out=$(printf '112233445\\n' | "$TMP/class-method-input-app") || fail "run compiled class-method input visibility"
+out=$(printf '112233445\n' | "$TMP/class-method-input-app") || fail "run compiled class-method input visibility"
 [ "$out" = "$expected" ] || fail "compiled class-method input visibility output"
 pass "class method input variables remain accessible to caller ifit conditions after doclass"
 
