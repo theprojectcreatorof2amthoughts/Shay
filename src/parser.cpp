@@ -392,40 +392,42 @@ Program Parser::parse(){
      if(peek().kind==TokenKind::Newline)++current_;
      while(match(TokenKind::Newline)){}
     }
-    if(valid&&match(TokenKind::Identifier,"forw")){
-     statement.has_return=true;
-     statement.value=collect_expression(tokens_,current_,"",valid);
-     if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
-     if(statement.is_empty)
-      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
-     if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
-     while(match(TokenKind::Newline)){}
-     if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
-    }else if(valid){
-     std::vector<Token> bodyTokens;bool foundFinish=false;int ifDepth=0;
-     while(!atEnd()){
-      if(keyword(peek(),"ifit")){++ifDepth;bodyTokens.push_back(peek());++current_;continue;}
-      if(keyword(peek(),"exec")&&ifDepth>0){--ifDepth;bodyTokens.push_back(peek());++current_;continue;}
-      if(keyword(peek(),"finish")&&ifDepth==0){foundFinish=true;++current_;break;}
-      bodyTokens.push_back(peek());++current_;
-     }
-     if(!foundFinish){error(program.errors,"expected 'finish' to close the function");valid=false;}
-     bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
-     Parser nested(bodyTokens);Program nestedProgram=nested.parse();
-     statement.body=std::move(nestedProgram.statements);
-     std::function<bool(const std::vector<Statement>&)> has_return=[&](const auto&items){
-      for(const auto&item:items){
-       if(item.kind==StatementKind::ReturnValue)return true;
-       if(has_return(item.body)||has_return(item.else_body))return true;
+    if(!input_exec_definition){
+     if(valid&&match(TokenKind::Identifier,"forw")){
+      statement.has_return=true;
+      statement.value=collect_expression(tokens_,current_,"",valid);
+      if(statement.value.empty()){error(program.errors,"'forw' requires a return expression");valid=false;}
+      if(statement.is_empty)
+       program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
+      if(peek().kind==TokenKind::Newline)++current_;else if(!atEnd()){error(program.errors,"expected a newline after return expression");valid=false;}
+      while(match(TokenKind::Newline)){}
+      if(valid)valid=consume(TokenKind::Identifier,"finish",program.errors,"expected 'finish' to close the function");
+     }else if(valid){
+      std::vector<Token> bodyTokens;bool foundFinish=false;int ifDepth=0;
+      while(!atEnd()){
+       if(keyword(peek(),"ifit")){++ifDepth;bodyTokens.push_back(peek());++current_;continue;}
+       if(keyword(peek(),"exec")&&ifDepth>0){--ifDepth;bodyTokens.push_back(peek());++current_;continue;}
+       if(keyword(peek(),"finish")&&ifDepth==0){foundFinish=true;++current_;break;}
+       bodyTokens.push_back(peek());++current_;
       }
-      return false;
-     };
-     statement.has_return=has_return(statement.body);
-     if(statement.is_empty&&statement.has_return)
-      program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
-     for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
-    }
-    if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
+      if(!foundFinish){error(program.errors,"expected 'finish' to close the function");valid=false;}
+      bodyTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+      Parser nested(bodyTokens);Program nestedProgram=nested.parse();
+      statement.body=std::move(nestedProgram.statements);
+      std::function<bool(const std::vector<Statement>&)> has_return=[&](const auto&items){
+       for(const auto&item:items){
+        if(item.kind==StatementKind::ReturnValue)return true;
+        if(has_return(item.body)||has_return(item.else_body))return true;
+       }
+       return false;
+      };
+      statement.has_return=has_return(statement.body);
+      if(statement.is_empty&&statement.has_return)
+       program.errors.push_back({statement.line,1,"function '"+statement.name+"' is declared isemp but contains 'forw'"});
+      for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+     }
+     if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after 'finish'");valid=false;}
+     }else if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"unexpected token after inpexecdef closing brace");valid=false;}
    }else{error(program.errors,"expected a known directive or an enabled entry syntax after '$'");valid=false;}
   }else if(match(TokenKind::Identifier,"dofunc")||match(TokenKind::Identifier,"doexec")){
    statement.kind=StatementKind::DoFunction;
