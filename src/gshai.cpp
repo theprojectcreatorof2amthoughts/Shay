@@ -166,11 +166,18 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
     validate_expression_names(ctx,file,s.line,s.value,locals,"numeric initializer");
     locals.insert(s.name);
    }else if(s.kind==shay::StatementKind::ForLoop){
-    auto loopLocals=locals;loopLocals.insert(s.name);
-    validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
-    validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
-    validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
-    validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+    if(s.is_app_launch){
+     if(!s.error_category.empty()){}else validate_condition_names(ctx,file,s.line,s.condition,locals,"dothis condition");
+     if(!ctx.functions.count(s.name))diagnose(ctx,file,s.line,"unknown inpexecdef callback '"+s.name+"'");
+     else if(!ctx.functions[s.name].parameters.empty())diagnose(ctx,file,s.line,"doexec callbacks must be declared without parameters");
+     validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
+    }else{
+     auto loopLocals=locals;loopLocals.insert(s.name);
+     validate_expression_names(ctx,file,s.line,s.value,loopLocals,"forlp initialization");
+     validate_condition_names(ctx,file,s.line,s.condition,loopLocals,"forlp condition");
+     validate_expression_names(ctx,file,s.line,s.update.substr(s.name.size()+1),loopLocals,"forlp update");
+     validate_body(ctx,file,s.body,loopLocals,bodyLabel,function_name);
+    }
    }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,file,s.line,s.condition,locals,"ifit condition");
    validate_body(ctx,file,s.body,locals,bodyLabel,function_name);
@@ -322,11 +329,18 @@ void load_file(const fs::path&input,BuildContext&ctx){
    else if(!ctx.classes.count(s.name))diagnose(ctx,input,s.line,"unknown class '"+s.name+"'");
   }else if(s.kind==shay::StatementKind::ForLoop){
    if(extension==".shaz"){diagnose(ctx,input,s.line,"Zeccurs files are variable-free; forlp is not allowed");continue;}
-   std::unordered_set<std::string> loop_locals{s.name};
-   validate_expression_names(ctx,input,s.line,s.value,loop_locals,"forlp initialization");
-   validate_condition_names(ctx,input,s.line,s.condition,loop_locals,"forlp condition");
-   validate_expression_names(ctx,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
-   validate_body(ctx,input,s.body,loop_locals,"forlp block");
+   if(s.is_app_launch){
+    if(s.error_category.empty())validate_condition_names(ctx,input,s.line,s.condition,{},"dothis condition");
+    if(!context.functions.count(s.name))diagnose(context,input,s.line,"unknown inpexecdef callback '"+s.name+"'");
+    else if(!context.functions[s.name].parameters.empty())diagnose(context,input,s.line,"doexec callbacks must be declared without parameters");
+    validate_body(context,input,s.body,{},"dothis block");
+   }else{
+    std::unordered_set<std::string> loop_locals{s.name};
+    validate_expression_names(context,input,s.line,s.value,loop_locals,"forlp initialization");
+    validate_condition_names(context,input,s.line,s.condition,loop_locals,"forlp condition");
+    validate_expression_names(context,input,s.line,s.update.substr(s.name.size()+1),loop_locals,"forlp update");
+    validate_body(context,input,s.body,loop_locals,"forlp block");
+   }
   }else if(s.kind==shay::StatementKind::If){
    validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
