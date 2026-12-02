@@ -164,7 +164,7 @@ Program Parser::parse(){
      }else statement.condition+=peek().text;
      statement.condition.push_back(' ');++current_;
     }
-    if(valid){const auto first=statement.condition.find_first_not_of(" \\t\\r\\n");if(first==std::string::npos)statement.condition.clear();else{const auto last=statement.condition.find_last_not_of(" \\t\\r\\n");statement.condition=statement.condition.substr(first,last-first+1);}}
+    if(valid){const auto first=statement.condition.find_first_not_of(" \t\r\n");if(first==std::string::npos)statement.condition.clear();else{const auto last=statement.condition.find_last_not_of(" \t\r\n");statement.condition=statement.condition.substr(first,last-first+1);}}
     if(valid&&statement.condition.empty()){error(program.errors,"ifit requires a condition before dothis");valid=false;}
     if(valid&&statement.condition.rfind("!#",0)==0)statement.error_category=statement.condition.substr(2);
     if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' after the ifit condition");
