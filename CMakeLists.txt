@@ -21,6 +21,10 @@ target_link_libraries(gshai PRIVATE shay_frontend)
 
 add_executable(shentrypak src/shentrypak.cpp)
 target_link_libraries(shentrypak PRIVATE shay_frontend)
+
+if(WIN32)
+    target_link_libraries(shaii PRIVATE advapi32)
+endif()
 target_include_directories(shentrypak PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 foreach(target shaii gshai shentrypak shay_frontend shay_runtime)
