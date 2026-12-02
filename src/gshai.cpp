@@ -750,7 +750,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "#else\n"
        " const pid_t child=fork(); if(child<0)return 127; if(child==0){execvp(program.c_str(),argv.data());_exit(127);} int status=0; while(waitpid(child,&status,0)<0){if(errno!=EINTR)return 127;} if(WIFEXITED(status))return WEXITSTATUS(status); if(WIFSIGNALED(status))return 128+WTERMSIG(status); return 127;\n"
        "#endif\n"
-       "}\n"
+       "}\n";
  if(add_main){
   out<<"[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
         "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
