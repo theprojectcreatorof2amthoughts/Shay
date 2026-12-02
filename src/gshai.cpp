@@ -643,13 +643,21 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     if(!s.else_body.empty()){out<<" else {\n";emit_body(out,s.else_body,ctx,indent+" ",function_name);out<<indent<<"}";}
     out<<"\n";break;
       case shay::StatementKind::ForLoop:{
+    if(s.is_app_launch){
+     out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); ";
+     if(!s.error_category.empty())out<<"if(shay_launch_status!=0) shay_failures["<<cpp_string(s.error_category)<<"]="<<cpp_string("application launch failed: "+s.path)<<"; else shay_failures.erase("<<cpp_string(s.error_category)<<"); ";
+     out<<"if("<<cpp_condition(s.condition)<<") {\n";
+     emit_body(out,s.body,ctx,indent+"  ",function_name);
+     out<<indent<<"} if(shay_launch_status==0) { shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\n";
+     break;
+    }
     std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
     const std::string tail=s.update.substr(s.name.size());
     const char operation=tail.empty()?'?':tail.front();
     const std::string operand=tail.size()>1?tail.substr(1):"0";
     const std::string left="shay_number(values,"+cpp_string(s.name)+")";
-     const std::string right=cpp_expression(operand);
-     const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
+    const std::string right=cpp_expression(operand);
+    const std::string arithmetic=operation=='/'?"shay_div("+left+", "+right+")":left+" "+std::string(1,operation)+" ("+right+")";
     out<<indent<<"{ values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+cpp_expression(s.value)+","+cpp_string(s.name)+")":cpp_expression(s.value))<<");\n";
     out<<indent<<" for (; "<<cpp_condition(condition)<<"; values["<<cpp_string(s.name)<<"] = shay_format_number("<<(s.type_annotation=="integer"?"shay_require_integer("+arithmetic+","+cpp_string(s.name)+")":arithmetic)<<")) {\n";
     emit_body(out,s.body,ctx,indent+"  ",function_name);
@@ -821,6 +829,14 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     break;
    }
    case shay::StatementKind::ForLoop:{
+     if(s.is_app_launch){
+      out<<" { const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); ";
+      if(!s.error_category.empty())out<<"if(shay_launch_status!=0) shay_failures["<<cpp_string(s.error_category)<<"]="<<cpp_string("application launch failed: "+s.path)<<"; else shay_failures.erase("<<cpp_string(s.error_category)<<"); ";
+      out<<"if("<<cpp_condition(s.condition)<<") {\n";
+      emit_body(out,s.body,ctx,"   ");
+      out<<" } if(shay_launch_status==0) { shay_failures.erase("<<cpp_string(s.name)<<"); shay_handled_failures.erase("<<cpp_string(s.name)<<"); try { shay_fn_"<<s.name<<"(values); } catch(const std::exception& shay_error) { shay_failures["<<cpp_string(s.name)<<"]=shay_error.what(); throw; } } }\n";
+      break;
+     }
      std::string condition=s.condition;std::replace(condition.begin(),condition.end(),'{','<');std::replace(condition.begin(),condition.end(),'}','>');
      const std::string tail=s.update.substr(s.name.size());
      const char operation=tail.empty()?'?':tail.front();
@@ -833,7 +849,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
      emit_body(out,s.body,ctx,"   ");
      out<<"  }\n }\n";break;
     }
-    case shay::StatementKind::MapSet:
+case shay::StatementKind::MapSet:
    case shay::StatementKind::MapRemove:
    case shay::StatementKind::SetAdd:
    case shay::StatementKind::SetRemove:
