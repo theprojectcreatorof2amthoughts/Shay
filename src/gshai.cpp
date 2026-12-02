@@ -1365,7 +1365,7 @@ int main(int argc,char**argv){
 #endif
   std::error_code ignored;fs::remove(wrapper,ignored);
   if(status!=0){fs::remove(output,ignored);std::cerr<<"gshai: native linker failed\n";return 1;}
-  std::cout<<"gshai: linked executable "<<output.string()<<" from "<<inputs.size()<<" .sho object(s)\n";return 0;
+  std::cout<<"\n";return 0;
  }
  BuildContext context;
  for(const auto&input:inputs)load_file(input,context);
