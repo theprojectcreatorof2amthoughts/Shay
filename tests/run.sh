@@ -1143,6 +1143,48 @@ out=$("$TMP/inpexecdef-callback-app") || fail "run compiled inpexecdef callback"
 [ "$out" = "$expected" ] || fail "compiled inpexecdef callback output"
 pass "inpexecdef braces and doexec callbacks work in interpreter and compiler"
 
+if [ "$(uname -s)" = "Linux" ]; then
+cat > "$TMP/app-forlp-success.shay" <<'EOF'
+$useentry lininit
+$inpexecdef opened()
+{
+    instxt/>"callback"
+}
+forlp($execapp true; ifit 1 == 1 dothis{instxt/>"dothis"}; $doexec opened)
+EOF
+out=$("$SHAII" "$TMP/app-forlp-success.shay") || fail "interpreter app forlp success"
+[ "$out" = "$(printf 'dothis\ncallback')" ] || fail "interpreter app forlp dothis and callback"
+"$GSHAI" -o "$TMP/app-forlp-success" "$TMP/app-forlp-success.shay" || fail "compile app forlp success"
+out=$("$TMP/app-forlp-success") || fail "run compiled app forlp success"
+[ "$out" = "$(printf 'dothis\ncallback')" ] || fail "compiled app forlp dothis and callback"
+
+cat > "$TMP/app-forlp-failure.shay" <<'EOF'
+$useentry lininit
+$inpexecdef opened()
+{
+    instxt/>"callback must not run"
+}
+forlp($execapp false; ifit !#false dothis{instxt/>"launch error"}; $doexec opened)
+EOF
+out=$("$SHAII" "$TMP/app-forlp-failure.shay") || fail "interpreter app forlp failure handler"
+[ "$out" = "launch error" ] || fail "interpreter app forlp failure output"
+"$GSHAI" -o "$TMP/app-forlp-failure" "$TMP/app-forlp-failure.shay" || fail "compile app forlp failure"
+out=$("$TMP/app-forlp-failure") || fail "run compiled app forlp failure"
+[ "$out" = "launch error" ] || fail "compiled app forlp failure output"
+pass "app-execution forlp, general dothis conditions, and success-only doexec work"
+fi
+
+cat > "$TMP/registry-dword-check.shay" <<'EOF'
+$useentry wininit
+$inpexecdef check_registry()
+{
+    $regist exec sample.reg
+    $doifhex [0x7735 0x27395]
+}
+EOF
+"$SHAII" --check "$TMP/registry-dword-check.shay" || fail "Registry directives parser check"
+pass "wininit Registry import and DWORD directives parse"
+
 cat > "$TMP/illegal-declr.shay" <<'EOF'
 $declr forbidden()
     instxt/>"This must not run"
