@@ -434,11 +434,6 @@ auto set=ctx.sets.find(name);
    case shay::StatementKind::ForLoop:{
     if(s.is_app_launch){
      if(ctx.check_only)break;
-#ifdef _WIN32
-     if(!ctx.loaded.empty()&&!ctx.loaded.count("wininit")){}
-#else
-     if(!ctx.loaded.empty()&&!ctx.loaded.count("lininit")){}
-#endif
      const int launch_status=run_process(s.path,{});
      if(launch_status!=0){
       ctx.failures[s.condition]="application launch failed: "+s.path;
