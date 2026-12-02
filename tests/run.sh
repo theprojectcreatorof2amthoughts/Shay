@@ -1067,7 +1067,7 @@ EOF
 "$GSHAI" -ob "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/main.shay" || fail "compile first shared-state object"
 "$GSHAI" -ob "$TMP/shared-object-state/check.sho" "$TMP/shared-object-state/check.shay" || fail "compile second shared-state object"
 "$GSHAI" -o "$TMP/shared-object-state/app" "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/check.sho" || fail "link shared-state objects"
-out=$(printf '112233445\\n' | "$TMP/shared-object-state/app") || fail "run shared-state objects"
+out=$(printf '112233445\n' | "$TMP/shared-object-state/app") || fail "run shared-state objects"
 [ "$out" = "Serial Number: Serial accepted" ] || fail "linked .sho objects did not share class-method input variables"
 pass "separately compiled .sho objects share runtime variables in link order"
 
