@@ -168,7 +168,13 @@ Program Parser::parse(){
     }
     if(valid){const auto first=statement.condition.find_first_not_of(" \t\r\n");if(first==std::string::npos)statement.condition.clear();else{const auto last=statement.condition.find_last_not_of(" \t\r\n");statement.condition=statement.condition.substr(first,last-first+1);}}
     if(valid&&statement.condition.empty()){error(program.errors,"ifit requires a condition before dothis");valid=false;}
-    if(valid&&statement.condition.rfind("!#",0)==0)statement.error_category=statement.condition.substr(2);
+    if(valid&&statement.condition.rfind("!#",0)==0){
+     statement.error_category=statement.condition.substr(2);
+     const auto failure_first=statement.error_category.find_first_not_of(" \\t\\r\\n");
+     if(failure_first==std::string::npos)statement.error_category.clear();
+     else{const auto failure_last=statement.error_category.find_last_not_of(" \\t\\r\\n");statement.error_category=statement.error_category.substr(failure_first,failure_last-failure_first+1);}
+     statement.condition="!#"+statement.error_category;
+    }
     if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' after the ifit condition");
     if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' after 'dothis'");
     std::vector<Token> actionTokens;int braceDepth=1;
