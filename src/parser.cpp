@@ -280,7 +280,11 @@ Program Parser::parse(){
     for(const auto&e:elseProgram.errors)program.errors.push_back(e);
    }
   }else if(match(TokenKind::Symbol,"$")){
-   if(match(TokenKind::Identifier,"regist")){
+   if(match(TokenKind::Identifier,"doexec")){
+    statement.kind=StatementKind::DoFunction;
+    valid=consume(TokenKind::Identifier,"",program.errors,"expected an inpexecdef function name after '$doexec'");
+    if(valid)statement.name=previous().text;
+   }else if(match(TokenKind::Identifier,"regist")){
     if(!active_entries_.count("wininit")){error(program.errors,"\u0027$regist exec\u0027 requires \u0027$useentry wininit\u0027");valid=false;}
     statement.kind=StatementKind::RegistryExec;
     if(valid)valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
