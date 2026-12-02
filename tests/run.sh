@@ -24,7 +24,7 @@ pass "gshai compiler version"
 # that an earlier object reads before defining it.
 cat > "$TMP/shared-order.shaii" <<'EOF'
 $classfunc !serial
-    $declrmthd ask
+    $declrmthd serial
         inpvarforw/>sn "Serial: "
     finish
 finish
