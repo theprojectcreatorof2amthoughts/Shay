@@ -752,23 +752,23 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "#endif\n"
        "}\n"
  if(add_main){
-  out<<"[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
-        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\\n"
-        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_sets;\\n"
-        "static std::unordered_map<std::string,std::string> shay_failures;\\n"
-        "static std::unordered_set<std::string> shay_handled_failures;\\n"
-        "static std::unordered_map<std::string,std::string> shay_ui_values;\\n"
-        "static thread_local std::string* shay_ui_capture=nullptr;\\n";
+  out<<"[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
+        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
+        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_sets;\n"
+        "static std::unordered_map<std::string,std::string> shay_failures;\n"
+        "static std::unordered_set<std::string> shay_handled_failures;\n"
+        "static std::unordered_map<std::string,std::string> shay_ui_values;\n"
+        "static thread_local std::string* shay_ui_capture=nullptr;\n";
  }else{
-  out<<"extern std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
-        "extern std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\\n"
-        "extern std::unordered_map<std::string,std::vector<std::string>> shay_sets;\\n"
-        "extern std::unordered_map<std::string,std::string> shay_failures;\\n"
-        "extern std::unordered_set<std::string> shay_handled_failures;\\n"
-        "extern std::unordered_map<std::string,std::string> shay_ui_values;\\n"
-        "extern thread_local std::string* shay_ui_capture;\\n";
+  out<<"extern std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
+        "extern std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
+        "extern std::unordered_map<std::string,std::vector<std::string>> shay_sets;\n"
+        "extern std::unordered_map<std::string,std::string> shay_failures;\n"
+        "extern std::unordered_set<std::string> shay_handled_failures;\n"
+        "extern std::unordered_map<std::string,std::string> shay_ui_values;\n"
+        "extern thread_local std::string* shay_ui_capture;\n";
  }
- out<<"static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\\n";
+ out<<"static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n";
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
         "static std::string shay_format_number(double value){std::ostringstream out;out<<std::setprecision(15)<<value;return out.str();}\n"
         "static double shay_require_integer(double value,const std::string& name){if(std::floor(value)!=value)throw std::runtime_error(\"integer variable '\"+name+\"' cannot hold a decimal value\");return value;}\n"
