@@ -170,9 +170,9 @@ Program Parser::parse(){
     if(valid&&statement.condition.empty()){error(program.errors,"ifit requires a condition before dothis");valid=false;}
     if(valid&&statement.condition.rfind("!#",0)==0){
      statement.error_category=statement.condition.substr(2);
-     const auto failure_first=statement.error_category.find_first_not_of(" \\t\\r\\n");
+     const auto failure_first=statement.error_category.find_first_not_of(" \t\r\n");
      if(failure_first==std::string::npos)statement.error_category.clear();
-     else{const auto failure_last=statement.error_category.find_last_not_of(" \\t\\r\\n");statement.error_category=statement.error_category.substr(failure_first,failure_last-failure_first+1);}
+     else{const auto failure_last=statement.error_category.find_last_not_of(" \t\r\n");statement.error_category=statement.error_category.substr(failure_first,failure_last-failure_first+1);}
      statement.condition="!#"+statement.error_category;
     }
     if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' after the ifit condition");
