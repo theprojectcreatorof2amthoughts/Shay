@@ -16,6 +16,7 @@ struct Statement {
     bool is_empty = false;
     bool entry_syntax_declaration = false;
     bool is_input_exec_definition = false;
+    bool is_app_launch = false;
     bool dynamic_value = false;
     bool external_import = false;
     bool list_value = false;
