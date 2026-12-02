@@ -156,10 +156,17 @@ Program Parser::parse(){
     if(statement.path.empty()){error(program.errors,"expected an application name after '$execapp'");valid=false;}
     if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after application name");
     if(valid)valid=consume(TokenKind::Identifier,"ifit",program.errors,"expected 'ifit' after application launch");
-    if(valid)valid=consume(TokenKind::Symbol,"!#",program.errors,"app-execution ifit must check a function failure with '!#'");
-    if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected the application failure name after '!#'");
-    if(valid)statement.condition=previous().text;
-    if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' for the conditional action");
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Identifier&&peek().text=="dothis")){
+     if(peek().kind==TokenKind::String){
+      statement.condition.push_back('"');
+      for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}
+      statement.condition.push_back('"');
+     }else statement.condition+=peek().text;
+     statement.condition.push_back(' ');++current_;
+    }
+    if(valid&&statement.condition.empty()){error(program.errors,"ifit requires a condition before dothis");valid=false;}
+    if(valid&&statement.condition.rfind("!#",0)==0)statement.error_category=statement.condition.substr(2);
+    if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' after the ifit condition");
     if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' after 'dothis'");
     std::vector<Token> actionTokens;int braceDepth=1;
     while(valid&&!atEnd()&&braceDepth>0){
