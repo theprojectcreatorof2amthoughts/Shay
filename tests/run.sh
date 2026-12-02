@@ -31,7 +31,10 @@ finish
 EOF
 cat > "$TMP/shared-order-provider.shay" <<'EOF'
 $shaiiport "shared-order.shaii"
-inpvarforw/>sn "Serial: "
+inpvarforw/>opt "Continue? "
+ifit opt == "y"
+    $doclass !serial
+exec
 EOF
 cat > "$TMP/shared-order-consumer.shay" <<'EOF'
 $shaiiport "shared-order.shaii"
