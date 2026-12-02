@@ -1042,6 +1042,35 @@ printf 'Linked directly from a .sho object\nSecond object contributes code\n' > 
 cmp "$TMP/multi-object-expected.txt" "$TMP/multi-object-actual.txt" || fail "multi-object execution order and output"
 pass "gshai links multiple .sho objects and executes their code in input order"
 
+# Separate .sho translation units share one runtime variable table. The first
+# object obtains input through a class method; the second object reads it.
+mkdir -p "$TMP/shared-object-state"
+cat > "$TMP/shared-object-state/class.shaii" <<'EOF'
+$classfunc !serial
+    $declrmthd serial
+        inpvarforw/>sn "Serial Number: "
+    finish
+finish
+EOF
+cat > "$TMP/shared-object-state/main.shay" <<'EOF'
+$shaiiport [class.shaii]
+$doclass !serial
+EOF
+cat > "$TMP/shared-object-state/check.shay" <<'EOF'
+$shaiiport [class.shaii]
+ifit sn == "112233445"
+    instxt/>"Serial accepted"
+elseit
+    instxt/>"Serial rejected"
+exec
+EOF
+"$GSHAI" -ob "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/main.shay" || fail "compile first shared-state object"
+"$GSHAI" -ob "$TMP/shared-object-state/check.sho" "$TMP/shared-object-state/check.shay" || fail "compile second shared-state object"
+"$GSHAI" -o "$TMP/shared-object-state/app" "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/check.sho" || fail "link shared-state objects"
+out=$(printf '112233445\n' | "$TMP/shared-object-state/app") || fail "run shared-state objects"
+[ "$out" = "Serial Number: Serial accepted" ] || fail "linked .sho objects did not share class-method input variables"
+pass "separately compiled .sho objects share runtime variables in link order"
+
 cat > "$TMP/project-first.shay" <<'EOF'
 brew project_message = "Shared project variable"
 instxt/>"First source executed"
