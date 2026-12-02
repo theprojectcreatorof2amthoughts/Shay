@@ -600,7 +600,7 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
    case shay::StatementKind::RegistryExec:
 #ifdef _WIN32
-    out<<indent<<"if(shay_run_process(\\\"reg\\\", {\\\"import\\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\\n";
+    out<<indent<<"if(shay_run_process(\\"reg\\", {\\"import\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
 #else
     out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
 #endif
@@ -716,10 +716,10 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "#endif\n"
        "}\\n"
        "#ifdef _WIN32\\n"
-       "static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){ if(depth>64)return; HKEY key=root; bool owned=false; if(!subkey.empty()){ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return; owned=true; } DWORD count=0,maxname=0,maxdata=0,subcount=0,maxsub=0; RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subcount,&maxsub,nullptr,&count,&maxname,&maxdata,nullptr,nullptr); std::vector<char> name(static_cast<std::size_t>(maxname)+2); std::vector<BYTE> data(std::max<DWORD>(maxdata,sizeof(DWORD))); for(DWORD i=0;i<count;++i){ DWORD nl=static_cast<DWORD>(name.size()),dl=static_cast<DWORD>(data.size()),type=0; if(RegEnumValueA(key,i,name.data(),&nl,nullptr,&type,data.data(),&dl)==ERROR_SUCCESS&&type==REG_DWORD&&dl==sizeof(DWORD)){ DWORD v=0;std::memcpy(&v,data.data(),sizeof(v));found.insert(v); } } std::vector<char> child(static_cast<std::size_t>(maxsub)+2); for(DWORD i=0;i<subcount;++i){ DWORD nl=static_cast<DWORD>(child.size()); if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,depth+1); } if(owned)RegCloseKey(key); }\\n"
-       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&values){ std::unordered_set<std::uint32_t> found; const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG}; for(HKEY root:roots)shay_collect_registry_dwords(root,\"\",found); for(auto value:values)if(!found.count(value))return false; return true; }\\n"
+       "static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){ if(depth>64)return; HKEY key=root; bool owned=false; if(!subkey.empty()){ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return; owned=true; } DWORD count=0,maxname=0,maxdata=0,subcount=0,maxsub=0; RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subcount,&maxsub,nullptr,&count,&maxname,&maxdata,nullptr,nullptr); std::vector<char> name(static_cast<std::size_t>(maxname)+2); std::vector<BYTE> data(std::max<DWORD>(maxdata,sizeof(DWORD))); for(DWORD i=0;i<count;++i){ DWORD nl=static_cast<DWORD>(name.size()),dl=static_cast<DWORD>(data.size()),type=0; if(RegEnumValueA(key,i,name.data(),&nl,nullptr,&type,data.data(),&dl)==ERROR_SUCCESS&&type==REG_DWORD&&dl==sizeof(DWORD)){ DWORD v=0;std::memcpy(&v,data.data(),sizeof(v));found.insert(v); } } std::vector<char> child(static_cast<std::size_t>(maxsub)+2); for(DWORD i=0;i<subcount;++i){ DWORD nl=static_cast<DWORD>(child.size()); if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,depth+1); } if(owned)RegCloseKey(key); }\n"
+       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&values){ std::unordered_set<std::uint32_t> found; const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG}; for(HKEY root:roots)shay_collect_registry_dwords(root,\"\",found); for(auto value:values)if(!found.count(value))return false; return true; }\n"
        "#else\\n"
-       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){ return false; }\\n"
+       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){ return false; }\n"
        "#endif\\n"
        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
@@ -887,7 +887,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::RegistryExec:
 #ifdef _WIN32
-    out<<indent<<"if(shay_run_process(\\\"reg\\\", {\\\"import\\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\\n";
+    out<<indent<<"if(shay_run_process(\\"reg\\", {\\"import\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
 #else
     out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
 #endif
