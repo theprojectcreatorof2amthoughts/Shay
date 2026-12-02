@@ -949,11 +949,11 @@ case shay::StatementKind::MapSet:
     break;
    case shay::StatementKind::ProcessRun:{
     if(s.is_app_launch){
-     out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
+     out<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
      for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
      out<<"}); if(shay_launch_status!=0) throw ShayError("<<cpp_string("process")<<", "<<cpp_string("application launch failed: "+s.path)<<", "<<s.line<<"); }\n";
     }else{
-     out<<indent<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
+     out<<"shay_runtime_write((std::to_string(shay_run_process("<<cpp_string(s.path)<<", {";
      for(std::size_t i=0;i<s.arguments.size();++i){if(i)out<<", ";out<<cpp_string(s.arguments[i]);}
      out<<"})) + "<<cpp_string("\\n")<<").c_str());\\n";
     }
