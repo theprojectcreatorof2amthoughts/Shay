@@ -1,0 +1,7 @@
+$declr add(x, y)
+    forw x + y
+finish
+
+$declr square(value)
+    forw value * value
+finish
