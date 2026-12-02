@@ -128,7 +128,6 @@ bool registry_has_all_dwords(const std::vector<std::string>&hex_values){
  return true;
 }
 #endif
-#endif
 int run_process(const std::string&program,const std::vector<std::string>&arguments){
  std::vector<std::string> storage;storage.reserve(arguments.size()+1);storage.push_back(program);
  storage.insert(storage.end(),arguments.begin(),arguments.end());
