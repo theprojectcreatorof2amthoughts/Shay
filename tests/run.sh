@@ -57,6 +57,8 @@ $useentry varinit
 $useentry funcinit
 $useentry condinit
 $useentry loopinit
+$useentry wininit
+$useentry lininit
 $useentry optionalmissing
 instxt/>"Composable entries work"
 EOF
