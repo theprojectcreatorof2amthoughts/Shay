@@ -1184,6 +1184,8 @@ $inpexecdef check_registry()
 EOF
 "$SHAII" --check "$TMP/registry-dword-check.shay" || fail "Registry directives parser check"
 pass "wininit Registry import and DWORD directives parse"
+"$GSHAI" -o "$TMP/registry-dword-check-app" "$TMP/registry-dword-check.shay" || fail "compile Registry callback body"
+pass "gshai compiles Registry operations inside inpexecdef callbacks"
 
 cat > "$TMP/illegal-declr.shay" <<'EOF'
 $declr forbidden()
