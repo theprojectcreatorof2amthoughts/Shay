@@ -261,6 +261,16 @@ Program Parser::parse(){
       valid=false;
      }
     }
+   }else if(match(TokenKind::Identifier,"execapp")){
+    statement.kind=StatementKind::ProcessRun;
+    if(match(TokenKind::String))statement.path=previous().text;
+    else{
+     while(peek().kind!=TokenKind::End&&peek().kind!=TokenKind::Newline&&
+           !(peek().kind==TokenKind::Symbol&&peek().text==";")){
+      statement.path+=peek().text;++current_;
+     }
+    }
+    if(statement.path.empty()){error(program.errors,"expected an application name after '$execapp'");valid=false;}
    }else if(match(TokenKind::Identifier,"shaiiport")||match(TokenKind::Identifier,"shazport")){
     const bool library=previous().text=="shaiiport";statement.kind=library?StatementKind::ImportLibrary:StatementKind::ImportTask;
     const std::string ext=library?".shaii":".shaz";
