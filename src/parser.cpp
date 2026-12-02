@@ -293,9 +293,9 @@ Program Parser::parse(){
     if(valid)valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
     while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text=="]")){
      std::string value;
-     if(peek().kind==TokenKind::Number&&peek().text=="0"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text.size()>1&&tokens_[current_+1].text[0]=='x'){
+     if(peek().kind==TokenKind::Number&&peek().text=="0"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text.size()>1&&(tokens_[current_+1].text[0]=='x'||tokens_[current_+1].text[0]=='X')){
       value="0"+tokens_[current_+1].text;++current_;++current_;
-     }else if(peek().kind==TokenKind::Identifier&&peek().text.size()>1&&peek().text[0]=='x'){
+     }else if(peek().kind==TokenKind::Identifier&&peek().text.size()>1&&(peek().text[0]=='x'||peek().text[0]=='X')){
       value="0"+peek().text;++current_;
      }else{error(program.errors,"$doifhex accepts hexadecimal DWORD values only");valid=false;break;}
      bool valid_dword=value.size()>=3&&value.size()<=10&&value[0]=='0'&&(value[1]=='x'||value[1]=='X');
