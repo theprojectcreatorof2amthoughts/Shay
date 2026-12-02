@@ -143,6 +143,37 @@ Program Parser::parse(){
   }else if(match(TokenKind::Identifier,"forlp")){
    statement.kind=StatementKind::ForLoop;
    valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
+   if(valid&&match(TokenKind::Symbol,"$")&&match(TokenKind::Identifier,"execapp")){
+    statement.is_app_launch=true;
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text==";")&&!(peek().kind==TokenKind::Symbol&&peek().text==")")){
+     statement.path+=peek().text;++current_;
+    }
+    if(statement.path.empty()){error(program.errors,"expected an application name after '$execapp'");valid=false;}
+    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' after application name");
+    if(valid)valid=consume(TokenKind::Identifier,"ifit",program.errors,"expected 'ifit' after application launch");
+    if(valid)valid=consume(TokenKind::Symbol,"!#",program.errors,"app-execution ifit must check a function failure with '!#'");
+    if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected the application failure name after '!#'");
+    if(valid)statement.condition=previous().text;
+    if(valid)valid=consume(TokenKind::Identifier,"dothis",program.errors,"expected 'dothis' for the conditional action");
+    if(valid)valid=consume(TokenKind::Symbol,"{",program.errors,"expected '{' after 'dothis'");
+    std::vector<Token> actionTokens;int braceDepth=1;
+    while(valid&&!atEnd()&&braceDepth>0){
+     if(peek().kind==TokenKind::Symbol&&peek().text=="{"){++braceDepth;actionTokens.push_back(peek());++current_;continue;}
+     if(peek().kind==TokenKind::Symbol&&peek().text=="}"){--braceDepth;if(braceDepth==0){++current_;break;}actionTokens.push_back(peek());++current_;continue;}
+     actionTokens.push_back(peek());++current_;
+    }
+    if(braceDepth!=0){error(program.errors,"expected '}' to close dothis");valid=false;}
+    actionTokens.push_back({TokenKind::End,"",peek().line,peek().column});
+    Parser actionParser(actionTokens,active_entries_);Program actionProgram=actionParser.parse();
+    statement.body=std::move(actionProgram.statements);
+    for(const auto&e:actionProgram.errors)program.errors.push_back(e);
+    if(valid)valid=consume(TokenKind::Symbol,";",program.errors,"expected ';' before '$doexec'");
+    if(valid)valid=consume(TokenKind::Symbol,"$",program.errors,"expected '$doexec' after dothis");
+    if(valid)valid=consume(TokenKind::Identifier,"doexec",program.errors,"expected 'doexec'");
+    if(valid)valid=consume(TokenKind::Identifier,"",program.errors,"expected an inpexecdef callback name");
+    if(valid)statement.name=previous().text;
+    if(valid)valid=consume(TokenKind::Symbol,")",program.errors,"expected ')' after app-execution forlp");
+   }else{
    auto collect_header=[&](const std::string& delimiter){
     std::string value;int depth=0;
     while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline){
@@ -192,6 +223,7 @@ Program Parser::parse(){
    Parser nested(bodyTokens,active_entries_);Program nestedProgram=nested.parse();
    statement.body=std::move(nestedProgram.statements);
    for(const auto&e:nestedProgram.errors)program.errors.push_back(e);
+   }
   }else if(match(TokenKind::Identifier,"ifit")){
    statement.kind=StatementKind::If;
    while(!atEnd()&&peek().kind!=TokenKind::Newline){if(peek().kind==TokenKind::String){const bool direct_right_side=previous().kind==TokenKind::Symbol&&(previous().text=="=="||previous().text=="="||previous().text=="!=");const bool embedded_right_side=current_>=3&&tokens_[current_-1].kind==TokenKind::Symbol&&tokens_[current_-1].text=="["&&tokens_[current_-2].kind==TokenKind::Symbol&&tokens_[current_-2].text=="{"&&tokens_[current_-3].kind==TokenKind::Symbol&&(tokens_[current_-3].text=="=="||tokens_[current_-3].text=="="||tokens_[current_-3].text=="!=");if(!direct_right_side&&!embedded_right_side){error(program.errors,"quoted string values must appear on the right side of ==, =, or !=");valid=false;}statement.condition.push_back('"');for(char c:peek().text){if(c=='\\'||c=='"')statement.condition.push_back('\\');statement.condition.push_back(c);}statement.condition.push_back('"');}else statement.condition+=peek().text;statement.condition.push_back(' ');++current_;}
