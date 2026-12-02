@@ -1402,6 +1402,37 @@ out=$("$TMP/file-api-app") || fail "run compiled file and directory APIs"
 [ "$out" = "$expected" ] || fail "compiler file API results"
 pass "interpreter and compiler read, write, append, test, create, and delete files/directories"
 
+# --check is a validation pass: it must never mutate the filesystem.
+printf 'keep me' > "$TMP/check-delete-target.txt"
+cat > "$TMP/check-no-side-effects.shay" <<EOF
+filewrite/>"$TMP/check-created.txt", "must not be written"
+filedelete/>"$TMP/check-delete-target.txt"
+dircreate/>"$TMP/check-created-dir"
+EOF
+"$SHAII" --check "$TMP/check-no-side-effects.shay" >/dev/null || fail "check-only file operation validation"
+[ ! -e "$TMP/check-created.txt" ] || fail "--check created a file"
+[ -f "$TMP/check-delete-target.txt" ] || fail "--check deleted a file"
+[ ! -e "$TMP/check-created-dir" ] || fail "--check created a directory"
+pass "shaii --check validates file operations without changing the filesystem"
+
+# The Make pre-build pass scans project .shay files and ignores generated build output.
+mkdir -p "$TMP/prebuild-project/sub" "$TMP/prebuild-project/build"
+cat > "$TMP/prebuild-project/main.shay" <<'EOF'
+instxt/>"pre-build validation"
+EOF
+cat > "$TMP/prebuild-project/build/ignored.shay" <<'EOF'
+$useentry Reginit
+EOF
+sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "valid automatic pre-build check"; }
+grep -q "main.shay: no errors" "$TMP/out" || fail "pre-build check did not validate project source"
+cat > "$TMP/prebuild-project/sub/bad.shay" <<'EOF'
+$useentry Reginit
+EOF
+if sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err"; then fail "pre-build check accepted invalid source"; fi
+grep -q "unknown or invalid useentry 'Reginit'" "$TMP/err" || fail "pre-build check source diagnostic"
+if grep -q "ignored.shay" "$TMP/out" "$TMP/err"; then fail "pre-build check scanned generated build output"; fi
+pass "automatic pre-build check validates project sources, dependencies, and reports failures"
+
 cat > "$TMP/file-error.shay" <<EOF
 tryit
     fileread/>"$TMP/missing.txt", contents
