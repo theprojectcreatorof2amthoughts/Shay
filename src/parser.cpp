@@ -278,6 +278,7 @@ Program Parser::parse(){
     }
     if(statement.path.empty()){error(program.errors,"expected a .reg file path after '$regist exec'");valid=false;}
    }else if(match(TokenKind::Identifier,"doifhex")){
+    if(!active_entries_.count("wininit")){error(program.errors,"'$doifhex' requires '$useentry wininit'");valid=false;}
     statement.kind=StatementKind::RegistryCheck;
     valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
     while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text=="]")){
