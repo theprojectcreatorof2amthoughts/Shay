@@ -357,6 +357,7 @@ Program Parser::parse(){
     const bool entry_syntax_declaration=previous().text!="declr"&&!input_exec_definition;
     statement.kind=StatementKind::DeclareFunction;
     statement.entry_syntax_declaration=entry_syntax_declaration;
+    statement.is_input_exec_definition=input_exec_definition;
     if(valid)valid=consume(TokenKind::Identifier,"",program.errors,entry_syntax_declaration?"expected a function name after entry syntax":"expected a function name after '$declr'");
     if(valid)statement.name=previous().text;
     if(valid)valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after function name");
