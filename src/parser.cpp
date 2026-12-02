@@ -143,7 +143,8 @@ Program Parser::parse(){
   }else if(match(TokenKind::Identifier,"forlp")){
    statement.kind=StatementKind::ForLoop;
    valid=consume(TokenKind::Symbol,"(",program.errors,"expected '(' after 'forlp'");
-   if(valid&&match(TokenKind::Symbol,"$")&&match(TokenKind::Identifier,"execapp")){
+   if(valid&&peek().kind==TokenKind::Symbol&&peek().text=="$"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text=="execapp"){
+    current_+=2;
     statement.is_app_launch=true;
 #ifdef _WIN32
     if(!active_entries_.count("wininit")){error(program.errors,"Windows application execution requires '$useentry wininit'");valid=false;}
