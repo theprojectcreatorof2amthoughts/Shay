@@ -272,7 +272,7 @@ Program Parser::parse(){
   }else if(match(TokenKind::Symbol,"$")){
    if(match(TokenKind::Identifier,"regist")){
     statement.kind=StatementKind::RegistryExec;
-    valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
+    if(valid)valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
     while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline&&!(peek().kind==TokenKind::Symbol&&peek().text==";")){
      statement.path+=peek().text;++current_;
     }
@@ -280,7 +280,7 @@ Program Parser::parse(){
    }else if(match(TokenKind::Identifier,"doifhex")){
     if(!active_entries_.count("wininit")){error(program.errors,"'$doifhex' requires '$useentry wininit'");valid=false;}
     statement.kind=StatementKind::RegistryCheck;
-    valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
+    if(valid)valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
     while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text=="]")){
      std::string value;
      if(peek().kind==TokenKind::Number&&peek().text=="0"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text.size()>1&&tokens_[current_+1].text[0]=='x'){
