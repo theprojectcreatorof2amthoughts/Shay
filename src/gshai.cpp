@@ -751,14 +751,24 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        " const pid_t child=fork(); if(child<0)return 127; if(child==0){execvp(program.c_str(),argv.data());_exit(127);} int status=0; while(waitpid(child,&status,0)<0){if(errno!=EINTR)return 127;} if(WIFEXITED(status))return WEXITSTATUS(status); if(WIFSIGNALED(status))return 128+WTERMSIG(status); return 127;\n"
        "#endif\n"
        "}\n"
-       "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
-       "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
-       "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_sets;\n"
-       "static std::unordered_map<std::string,std::string> shay_failures;\n"
-       "static std::unordered_set<std::string> shay_handled_failures;\n"
-       "static std::unordered_map<std::string,std::string> shay_ui_values;\n"
-       "static thread_local std::string* shay_ui_capture=nullptr;\n"
-       "static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\n"
+ if(add_main){
+  out<<"[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
+        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\\n"
+        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_sets;\\n"
+        "static std::unordered_map<std::string,std::string> shay_failures;\\n"
+        "static std::unordered_set<std::string> shay_handled_failures;\\n"
+        "static std::unordered_map<std::string,std::string> shay_ui_values;\\n"
+        "static thread_local std::string* shay_ui_capture=nullptr;\\n";
+ }else{
+  out<<"extern std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
+        "extern std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\\n"
+        "extern std::unordered_map<std::string,std::vector<std::string>> shay_sets;\\n"
+        "extern std::unordered_map<std::string,std::string> shay_failures;\\n"
+        "extern std::unordered_set<std::string> shay_handled_failures;\\n"
+        "extern std::unordered_map<std::string,std::string> shay_ui_values;\\n"
+        "extern thread_local std::string* shay_ui_capture;\\n";
+ }
+ out<<"static bool shay_failed(const std::string& name){auto it=shay_failures.find(name);if(it==shay_failures.end())return false;shay_handled_failures.insert(name);return true;}\\n";
        "static double shay_number(const std::unordered_map<std::string,std::string>& values,const std::string& name){auto it=values.find(name);if(it==values.end())throw std::runtime_error(\"unknown numeric value '\"+name+\"'\");std::size_t used=0;double value=std::stod(it->second,&used);if(used!=it->second.size())throw std::runtime_error(\"value '\"+name+\"' is not numeric\");return value;}\n"
         "static std::string shay_format_number(double value){std::ostringstream out;out<<std::setprecision(15)<<value;return out.str();}\n"
         "static double shay_require_integer(double value,const std::string& name){if(std::floor(value)!=value)throw std::runtime_error(\"integer variable '\"+name+\"' cannot hold a decimal value\");return value;}\n"
@@ -856,7 +866,9 @@ static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){retu
   }
   shay::ui::runtime_codegen::emit(out,ui_token,methods,ui_page);
  }
- out<<"extern \"C\" int "<<entry_symbol<<"() {\n try {\n shay_ui_values.clear(); auto& values=shay_ui_values;\n";
+ out<<"extern \"C\" int "<<entry_symbol<<"() {\n try {\n ";
+ if(add_main)out<<"shay_ui_values.clear(); ";
+ out<<"auto& values=shay_ui_values;\n";
  for(const auto&s:ctx.statements){
   switch(s.kind){
    case shay::StatementKind::InputVariable:
@@ -1158,6 +1170,14 @@ int main(int argc,char**argv){
   const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();
   const fs::path wrapper=fs::temp_directory_path()/("shay-link-"+std::to_string(stamp)+".cpp");
   {std::ofstream out(wrapper,std::ios::binary);if(!out){std::cerr<<"gshai: cannot write temporary linker entry point\n";return 1;}
+   out<<"#include <string>\n#include <vector>\n#include <utility>\n#include <unordered_map>\n#include <unordered_set>\n";
+   out<<"std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
+         "std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
+         "std::unordered_map<std::string,std::vector<std::string>> shay_sets;\n"
+         "std::unordered_map<std::string,std::string> shay_failures;\n"
+         "std::unordered_set<std::string> shay_handled_failures;\n"
+         "std::unordered_map<std::string,std::string> shay_ui_values;\n"
+         "thread_local std::string* shay_ui_capture=nullptr;\n";
    for(const auto&input:inputs)out<<"extern \"C\" int "<<object_entry_symbol(input)<<"();\n";
    out<<"int main(){\n";
    for(const auto&input:inputs)out<<" if(int result="<<object_entry_symbol(input)<<"();result!=0)return result;\n";
