@@ -600,9 +600,9 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
    case shay::StatementKind::RegistryExec:
 #ifdef _WIN32
-    out<<indent<<"if(shay_run_process(\\"reg\\", {\\"import\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+    out<<indent<<"if(shay_run_process(\"reg\", {\"import\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
 #else
-    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
 #endif
     break;
    case shay::StatementKind::RegistryCheck:
@@ -882,9 +882,9 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::RegistryExec:
 #ifdef _WIN32
-    out<<indent<<"if(shay_run_process(\\"reg\\", {\\"import\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
+    out<<indent<<"if(shay_run_process(\"reg\", {\"import\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\n";
 #else
-    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\n";
 #endif
     break;
    case shay::StatementKind::RegistryCheck:
