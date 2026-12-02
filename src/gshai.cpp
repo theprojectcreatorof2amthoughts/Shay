@@ -1303,12 +1303,12 @@ int main(int argc,char**argv){
  if(use_msvc){
   arguments={cxx,"/nologo","/std:c++20","/EHsc",optimization=="0"?"/Od":"/O2","/W0"};
   if(object_mode){arguments.push_back("/c");arguments.push_back(temp.string());arguments.push_back("/Fo:"+output.string());}
-  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");arguments.push_back("/Fe:"+output.string());}
+  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");if(!object_mode)arguments.push_back("Advapi32.lib");arguments.push_back("/Fe:"+output.string());}
  }else{
   arguments={cxx,"-std=c++20","-O"+optimization,"-w"};
   if(object_mode)arguments.push_back("-c");
   arguments.push_back(temp.string());
-  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");
+  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");if(!object_mode)arguments.push_back("-ladvapi32");
   arguments.push_back("-o");arguments.push_back(output.string());
  }
  std::vector<const char*> compiler_argv;compiler_argv.reserve(arguments.size()+1);
