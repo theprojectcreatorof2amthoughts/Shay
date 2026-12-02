@@ -96,8 +96,8 @@ bool interpolate_string(const std::string&source,const Context&ctx,const NumberS
 #ifdef _WIN32
 bool collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){
  if(depth>64)return true;
- HKEY key=nullptr;
- if(RegOpenKeyExA(root,subkey.empty()?nullptr:subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return true;
+ HKEY key=root;bool owned=false;
+ if(!subkey.empty()){if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return true;owned=true;}
  DWORD value_count=0,max_value_name=0,max_value_data=0,subkey_count=0,max_subkey_name=0;
  RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subkey_count,&max_subkey_name,nullptr,&value_count,&max_value_name,&max_value_data,nullptr,nullptr);
  std::vector<char> value_name(static_cast<std::size_t>(max_value_name)+2);
@@ -116,7 +116,7 @@ bool collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_s
    collect_registry_dwords(key,child,found,depth+1);
   }
  }
- RegCloseKey(key);return true;
+ if(owned)RegCloseKey(key);return true;
 }
 bool registry_has_all_dwords(const std::vector<std::string>&hex_values){
  std::unordered_set<std::uint32_t> found;
