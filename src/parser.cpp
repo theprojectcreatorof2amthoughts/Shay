@@ -233,7 +233,29 @@ Program Parser::parse(){
     for(const auto&e:elseProgram.errors)program.errors.push_back(e);
    }
   }else if(match(TokenKind::Symbol,"$")){
-   if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
+   if(match(TokenKind::Identifier,"regist")){
+    statement.kind=StatementKind::RegistryExec;
+    valid=consume(TokenKind::Identifier,"exec",program.errors,"expected 'exec' after '$regist'");
+    while(valid&&!atEnd()&&peek().kind!=TokenKind::Newline&&!(peek().kind==TokenKind::Symbol&&peek().text==";")){
+     statement.path+=peek().text;++current_;
+    }
+    if(statement.path.empty()){error(program.errors,"expected a .reg file path after '$regist exec'");valid=false;}
+   }else if(match(TokenKind::Identifier,"doifhex")){
+    statement.kind=StatementKind::RegistryCheck;
+    valid=consume(TokenKind::Symbol,"[",program.errors,"expected '[' after '$doifhex'");
+    while(valid&&!atEnd()&&!(peek().kind==TokenKind::Symbol&&peek().text=="]")){
+     std::string value;
+     if(peek().kind==TokenKind::Number&&peek().text=="0"&&current_+1<tokens_.size()&&tokens_[current_+1].kind==TokenKind::Identifier&&tokens_[current_+1].text.size()>1&&tokens_[current_+1].text[0]=='x'){
+      value="0"+tokens_[current_+1].text;++current_;++current_;
+     }else if(peek().kind==TokenKind::Identifier&&peek().text.size()>1&&peek().text[0]=='x'){
+      value="0"+peek().text;++current_;
+     }else{error(program.errors,"$doifhex accepts hexadecimal DWORD values only");valid=false;break;}
+     statement.hex_values.push_back(value);
+     if(statement.hex_values.size()>200){error(program.errors,"$doifhex accepts at most 200 hexadecimal values");valid=false;break;}
+    }
+    if(valid)valid=consume(TokenKind::Symbol,"]",program.errors,"expected ']' after hexadecimal values");
+    if(valid&&statement.hex_values.empty()){error(program.errors,"$doifhex requires at least one hexadecimal value");valid=false;}
+   }else if(peek().kind==TokenKind::Identifier&&(peek().text=="regint"||peek().text=="regdec")){
     const std::string numeric_kind=peek().text;++current_;
     statement.kind=StatementKind::Declare;statement.type_annotation=numeric_kind=="regint"?"integer":"decimal";
     valid=consume(TokenKind::Identifier,"",program.errors,"expected a variable name after $"+numeric_kind);
