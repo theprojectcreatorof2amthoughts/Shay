@@ -9,6 +9,7 @@ INTERPRETER := $(BUILD_DIR)/shaii
 COMPILER := $(BUILD_DIR)/gshai
 ENTRY_PACKER := $(BUILD_DIR)/shentrypak
 PROGRAM ?= examples/hello.shay
+SHAY_CHECK_ROOT ?= .
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 SHAREDIR ?= $(PREFIX)/share/shay
@@ -34,9 +35,9 @@ INTERPRETER_OBJECT := $(BUILD_DIR)/shaii.o
 COMPILER_OBJECT := $(BUILD_DIR)/gshai.o
 DEPFILES := $(FRONTEND_OBJECTS:.o=.d) $(RUNTIME_OBJECT:.o=.d) $(INTERPRETER_OBJECT:.o=.d) $(COMPILER_OBJECT:.o=.d)
 
-.PHONY: all build entry-home test check run compile executable clean install uninstall insent debug release help
+.PHONY: all build entry-home pre-build-check test check run compile executable clean install uninstall insent debug release help
 all: build
-build: entry-home $(INTERPRETER) $(COMPILER) $(ENTRY_PACKER)
+build: entry-home $(INTERPRETER) pre-build-check $(COMPILER) $(ENTRY_PACKER)
 
 entry-home:
 	mkdir -p "$(ENTRY_HOME)"
@@ -54,13 +55,16 @@ $(BUILD_DIR)/runtime.o: src/runtime.c src/runtime.h | $(BUILD_DIR)/.dir
 $(INTERPRETER): $(INTERPRETER_OBJECT) $(FRONTEND_OBJECTS) $(RUNTIME_OBJECT)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
-$(COMPILER): $(COMPILER_OBJECT) $(FRONTEND_OBJECTS)
+$(COMPILER): pre-build-check $(COMPILER_OBJECT) $(FRONTEND_OBJECTS)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
-$(ENTRY_PACKER): src/shentrypak.cpp src/shaye.hpp src/useentry.hpp src/lexer.hpp src/parser.hpp $(FRONTEND_OBJECTS) | $(BUILD_DIR)/.dir
+$(ENTRY_PACKER): pre-build-check src/shentrypak.cpp src/shaye.hpp src/useentry.hpp src/lexer.hpp src/parser.hpp $(FRONTEND_OBJECTS) | $(BUILD_DIR)/.dir
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc src/shentrypak.cpp $(FRONTEND_OBJECTS) $(LDFLAGS) $(LDLIBS) -o "$@"
 
 -include $(DEPFILES)
+
+pre-build-check: pre-build-check
+	@sh scripts/shay-prebuild-check.sh "$(INTERPRETER)" "$(SHAY_CHECK_ROOT)"
 
 test: build
 	CXX="$(CXX)" sh tests/run.sh ./$(INTERPRETER) ./$(COMPILER) ./$(ENTRY_PACKER)
