@@ -598,6 +598,18 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     out<<indent<<"{ std::error_code ec; std::filesystem::create_directories("<<cpp_string(s.path)<<",ec); if(ec) throw ShayError("<<cpp_string("io")<<", "<<cpp_string("cannot create directory '"+s.path+"'")<<", "<<s.line<<"); shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<"); }\n";break;
    case shay::StatementKind::DirectoryExists:
     out<<indent<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<indent<<"if(shay_run_process(\\\"reg\\\", {\\\"import\\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\\n";
+#else
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<indent<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\\n";
+    break;
    case shay::StatementKind::ProcessRun:{
     if(s.is_app_launch){
      out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
@@ -685,7 +697,12 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>
+#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -697,8 +714,14 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
        "#else\n"
        " const pid_t child=fork(); if(child<0)return 127; if(child==0){execvp(program.c_str(),argv.data());_exit(127);} int status=0; while(waitpid(child,&status,0)<0){if(errno!=EINTR)return 127;} if(WIFEXITED(status))return WEXITSTATUS(status); if(WIFSIGNALED(status))return 128+WTERMSIG(status); return 127;\n"
        "#endif\n"
-       "}\n"
-       "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\n"
+       "}\\n"
+       "#ifdef _WIN32\\n"
+       "static void shay_collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){ if(depth>64)return; HKEY key=root; bool owned=false; if(!subkey.empty()){ if(RegOpenKeyExA(root,subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return; owned=true; } DWORD count=0,maxname=0,maxdata=0,subcount=0,maxsub=0; RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subcount,&maxsub,nullptr,&count,&maxname,&maxdata,nullptr,nullptr); std::vector<char> name(static_cast<std::size_t>(maxname)+2); std::vector<BYTE> data(std::max<DWORD>(maxdata,sizeof(DWORD))); for(DWORD i=0;i<count;++i){ DWORD nl=static_cast<DWORD>(name.size()),dl=static_cast<DWORD>(data.size()),type=0; if(RegEnumValueA(key,i,name.data(),&nl,nullptr,&type,data.data(),&dl)==ERROR_SUCCESS&&type==REG_DWORD&&dl==sizeof(DWORD)){ DWORD v=0;std::memcpy(&v,data.data(),sizeof(v));found.insert(v); } } std::vector<char> child(static_cast<std::size_t>(maxsub)+2); for(DWORD i=0;i<subcount;++i){ DWORD nl=static_cast<DWORD>(child.size()); if(RegEnumKeyExA(key,i,child.data(),&nl,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS)shay_collect_registry_dwords(key,std::string(child.data(),nl),found,depth+1); } if(owned)RegCloseKey(key); }\\n"
+       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&values){ std::unordered_set<std::uint32_t> found; const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG}; for(HKEY root:roots)shay_collect_registry_dwords(root,\"\",found); for(auto value:values)if(!found.count(value))return false; return true; }\\n"
+       "#else\\n"
+       "static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){ return false; }\\n"
+       "#endif\\n"
+       "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_lists;\\n"
        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::pair<std::string,std::string>>> shay_maps;\n"
        "[[maybe_unused]] static std::unordered_map<std::string,std::vector<std::string>> shay_sets;\n"
        "static std::unordered_map<std::string,std::string> shay_failures;\n"
@@ -862,6 +885,18 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
     out<<"shay_runtime_write(std::filesystem::is_directory("<<cpp_string(s.path)<<")?"<<cpp_string("true\n")<<":"<<cpp_string("false\n")<<");\n";break;
    case shay::StatementKind::PythonBlock:
     out<<" shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
+   case shay::StatementKind::RegistryExec:
+#ifdef _WIN32
+    out<<indent<<"if(shay_run_process(\\\"reg\\\", {\\\"import\\\", "<<cpp_string(s.path)<<"})!=0) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("failed to import '"+s.path+"'")<<", "<<s.line<<");\\n";
+#else
+    out<<indent<<"throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("Registry import is Windows-only")<<", "<<s.line<<");\\n";
+#endif
+    break;
+   case shay::StatementKind::RegistryCheck:
+    out<<indent<<"if(!shay_registry_has_all_dwords({";
+    for(std::size_t i=0;i<s.hex_values.size();++i){if(i)out<<", ";out<<"static_cast<std::uint32_t>("<<s.hex_values[i]<<")";}
+    out<<"})) throw ShayError("<<cpp_string("registry")<<", "<<cpp_string("one or more requested DWORD values were not found")<<", "<<s.line<<");\\n";
+    break;
    case shay::StatementKind::ProcessRun:{
     if(s.is_app_launch){
      out<<indent<<"{ const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {";
@@ -1218,12 +1253,12 @@ int main(int argc,char**argv){
  if(use_msvc){
   arguments={cxx,"/nologo","/std:c++20","/EHsc",optimization=="0"?"/Od":"/O2","/W0"};
   if(object_mode){arguments.push_back("/c");arguments.push_back(temp.string());arguments.push_back("/Fo:"+output.string());}
-  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");arguments.push_back("/Fe:"+output.string());}
+  else{arguments.push_back(temp.string());if(has_shui)arguments.push_back("Ws2_32.lib");arguments.push_back("Advapi32.lib");arguments.push_back("/Fe:"+output.string());}
  }else{
   arguments={cxx,"-std=c++20","-O"+optimization,"-w"};
   if(object_mode)arguments.push_back("-c");
   arguments.push_back(temp.string());
-  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");
+  if(has_shui&&!object_mode)arguments.push_back("-lws2_32");if(!object_mode)arguments.push_back("-ladvapi32");
   arguments.push_back("-o");arguments.push_back(output.string());
  }
  std::vector<const char*> compiler_argv;compiler_argv.reserve(arguments.size()+1);
