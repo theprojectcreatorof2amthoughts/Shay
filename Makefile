@@ -79,9 +79,11 @@ run: $(INTERPRETER)
 	./$(INTERPRETER) "$(PROGRAM)"
 
 compile: $(COMPILER)
+	./$(INTERPRETER) --check "$(PROGRAM)"
 	CXX="$(CXX)" ./$(COMPILER) -ob "$(PROGRAM)"
 
 executable: $(COMPILER)
+	./$(INTERPRETER) --check "$(PROGRAM)"
 	CXX="$(CXX)" ./$(COMPILER) -o "$(PROGRAM)"
 
 install: build
