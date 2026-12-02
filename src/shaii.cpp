@@ -435,10 +435,14 @@ auto set=ctx.sets.find(name);
     if(s.is_app_launch){
      if(ctx.check_only)break;
      const int launch_status=run_process(s.path,{});
-     if(launch_status!=0){
-      ctx.failures[s.condition]="application launch failed: "+s.path;
-      if(!execute_statements(s.body,ctx,file,scope,failure))success=false;
-     }else{
+     if(!s.error_category.empty()){
+      if(launch_status!=0)ctx.failures[s.error_category]="application launch failed: "+s.path;
+      else ctx.failures.erase(s.error_category);
+     }
+     bool do_action=false;std::string condition_error;
+     if(!evaluate_condition(s.condition,scope,ctx,{},do_action,condition_error)){failure="invalid dothis condition: "+condition_error;success=false;break;}
+     if(do_action&&!execute_statements(s.body,ctx,file,scope,failure)){success=false;break;}
+     if(launch_status==0){
       if(!ctx.functions.count(s.name)){failure="unknown inpexecdef callback '"+s.name+"'";success=false;}
       else if(!ctx.functions[s.name].parameters.empty()){failure="doexec callbacks must be declared without parameters";success=false;}
       else{shay::Statement call;call.name=s.name;if(!call_function(call,ctx,file,scope)){failure=ctx.failures[s.name];success=false;}}
