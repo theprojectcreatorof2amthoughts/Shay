@@ -335,6 +335,22 @@ auto set=ctx.sets.find(name);
     }
     break;
    }
+   case shay::StatementKind::RegistryExec:{
+#ifdef _WIN32
+    if(!ctx.check_only&&run_process("reg",{"import",s.path})!=0){failure="registry: failed to import '"+s.path+"'";success=false;}
+#else
+    failure="registry: '$regist exec' is available only with wininit on Windows";success=false;
+#endif
+    break;
+   }
+   case shay::StatementKind::RegistryCheck:{
+#ifdef _WIN32
+    if(!ctx.check_only&&!registry_has_all_dwords(s.hex_values)){failure="registry: one or more requested DWORD values were not found";success=false;}
+#else
+    failure="registry: '$doifhex' is available only with wininit on Windows";success=false;
+#endif
+    break;
+   }
    case shay::StatementKind::ProcessRun:{
     if(!ctx.check_only){const int exit_code=run_process(s.path,s.arguments);if(!s.is_app_launch)shay_runtime_write((std::to_string(exit_code)+"\n").c_str());else if(exit_code!=0){ctx.error_category="process";ctx.error_message="application launch failed: "+s.path;ctx.error_line=s.line;failure=ctx.error_category+": "+ctx.error_message;success=false;}}
     break;
@@ -813,6 +829,22 @@ auto set=ctx.sets.find(name);
      else if(s.kind==shay::StatementKind::SetRemove){if(item==set->second.end())diagnose(ctx,input,s.line,"unknown set item '"+s.value+"'");else if(!ctx.check_only)set->second.erase(item);}
      else if(!ctx.check_only)shay_runtime_write(item==set->second.end()?"false\n":"true\n");
     }
+    break;
+   }
+   case shay::StatementKind::RegistryExec:{
+#ifdef _WIN32
+    if(!ctx.check_only&&run_process("reg",{"import",s.path})!=0)diagnose(ctx,input,s.line,"registry: failed to import '"+s.path+"'");
+#else
+    diagnose(ctx,input,s.line,"registry: '$regist exec' is available only with wininit on Windows");
+#endif
+    break;
+   }
+   case shay::StatementKind::RegistryCheck:{
+#ifdef _WIN32
+    if(!ctx.check_only&&!registry_has_all_dwords(s.hex_values))diagnose(ctx,input,s.line,"registry: one or more requested DWORD values were not found");
+#else
+    diagnose(ctx,input,s.line,"registry: '$doifhex' is available only with wininit on Windows");
+#endif
     break;
    }
    case shay::StatementKind::ProcessRun:
