@@ -160,6 +160,13 @@ void validate_condition_names(BuildContext&ctx,const fs::path&file,std::size_t l
  }
  validate_expression_names(ctx,file,line,condition,locals,label);
 }
+void collect_method_input_variables(const std::vector<shay::Statement>&body,std::unordered_set<std::string>&names){
+ for(const auto&s:body){
+  if(s.kind==shay::StatementKind::InputVariable)names.insert(s.name);
+  collect_method_input_variables(s.body,names);
+  collect_method_input_variables(s.else_body,names);
+ }
+}
 void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::Statement>&body,std::unordered_set<std::string> locals,const std::string&bodyLabel,const std::string&function_name=""){
  for(const auto&s:body){
   if(s.kind==shay::StatementKind::Declare&&(s.type_annotation=="integer"||s.type_annotation=="decimal")){
@@ -308,6 +315,11 @@ void load_file(const fs::path&input,BuildContext&ctx){
    for(const auto&method:s.body)
     if(ctx.functions.count(method.name)){diagnose(ctx,input,method.line,"method or function '"+method.name+"' is already declared");valid=false;}
    if(valid){
+    // Method input variables are stored in the shared Shay variable table.
+    // Register them during compilation so code after $doclass can reference them.
+    std::unordered_set<std::string> method_input_variables;
+    for(const auto&method:s.body)collect_method_input_variables(method.body,method_input_variables);
+    for(const auto&name:method_input_variables)ctx.variables.insert(name);
     for(const auto&method:s.body){
      shay::Statement function=method;function.kind=shay::StatementKind::DeclareFunction;
      ctx.functions.emplace(function.name,function);
@@ -545,7 +557,14 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
      break;
     case shay::StatementKind::InputVariable:
     if(!s.value.empty())out<<indent<<"shay_runtime_write("<<cpp_string(s.value)<<");\n";
-    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";break;
+    out<<indent<<"std::getline(std::cin, values["<<cpp_string(s.name)<<"]);\n";
+    if(!function_name.empty()){
+     bool is_class_method=false;
+     for(const auto&entry:ctx.classes)
+      if(std::find(entry.second.begin(),entry.second.end(),function_name)!=entry.second.end()){is_class_method=true;break;}
+     if(is_class_method)out<<indent<<"global_values["<<cpp_string(s.name)<<"] = values["<<cpp_string(s.name)<<"];\n";
+    }
+    break;
    case shay::StatementKind::PythonBlock:
     out<<indent<<"shay_execute_python("<<cpp_string(s.python_code)<<");\n";break;
    case shay::StatementKind::MarkFailure:
