@@ -865,7 +865,11 @@ auto set=ctx.sets.find(name);
     break;
    }
    case shay::StatementKind::ProcessRun:
-    if(!ctx.check_only){const int exit_code=run_process(s.path,s.arguments);shay_runtime_write((std::to_string(exit_code)+"\n").c_str());}
+    if(!ctx.check_only){
+     const int exit_code=run_process(s.path,s.arguments);
+     if(s.is_app_launch){if(exit_code!=0)diagnose(ctx,input,s.line,"application launch failed: "+s.path);}
+     else shay_runtime_write((std::to_string(exit_code)+"\n").c_str());
+    }
     break;
    case shay::StatementKind::PythonBlock:{
     std::string pythonFailure;
