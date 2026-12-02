@@ -55,6 +55,8 @@ $(BUILD_DIR)/runtime.o: src/runtime.c src/runtime.h | $(BUILD_DIR)/.dir
 $(INTERPRETER): $(INTERPRETER_OBJECT) $(FRONTEND_OBJECTS) $(RUNTIME_OBJECT)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
+$(COMPILER_OBJECT): pre-build-check
+
 $(COMPILER): pre-build-check $(COMPILER_OBJECT) $(FRONTEND_OBJECTS)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o "$@"
 
