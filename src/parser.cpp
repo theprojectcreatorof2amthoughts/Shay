@@ -1,6 +1,7 @@
 #include "parser.hpp"
 #include "useentry.hpp"
 #include <filesystem>
+#include <cctype>
 #include <functional>
 #include <unordered_set>
 namespace shay {
@@ -297,6 +298,10 @@ Program Parser::parse(){
      }else if(peek().kind==TokenKind::Identifier&&peek().text.size()>1&&peek().text[0]=='x'){
       value="0"+peek().text;++current_;
      }else{error(program.errors,"$doifhex accepts hexadecimal DWORD values only");valid=false;break;}
+     bool valid_dword=value.size()>=3&&value.size()<=10&&value[0]=='0'&&(value[1]=='x'||value[1]=='X');
+     for(std::size_t digit=2;valid_dword&&digit<value.size();++digit)
+      valid_dword=std::isxdigit(static_cast<unsigned char>(value[digit]))!=0;
+     if(!valid_dword){error(program.errors,"$doifhex values must be 32-bit hexadecimal DWORDs");valid=false;break;}
      statement.hex_values.push_back(value);
      if(statement.hex_values.size()>200){error(program.errors,"$doifhex accepts at most 200 hexadecimal values");valid=false;break;}
     }
