@@ -15,6 +15,7 @@ struct Statement {
     bool has_return = false;
     bool is_empty = false;
     bool entry_syntax_declaration = false;
+    bool is_input_exec_definition = false;
     bool dynamic_value = false;
     bool external_import = false;
     bool list_value = false;
