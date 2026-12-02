@@ -11,8 +11,13 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #ifdef _WIN32
 #include <process.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -88,6 +93,42 @@ bool interpolate_string(const std::string&source,const Context&ctx,const NumberS
  }
  return true;
 }
+#ifdef _WIN32
+bool collect_registry_dwords(HKEY root,const std::string&subkey,std::unordered_set<std::uint32_t>&found,unsigned depth=0){
+ if(depth>64)return true;
+ HKEY key=nullptr;
+ if(RegOpenKeyExA(root,subkey.empty()?nullptr:subkey.c_str(),0,KEY_READ|KEY_WOW64_64KEY,&key)!=ERROR_SUCCESS)return true;
+ DWORD value_count=0,max_value_name=0,max_value_data=0,subkey_count=0,max_subkey_name=0;
+ RegQueryInfoKeyA(key,nullptr,nullptr,nullptr,&subkey_count,&max_subkey_name,nullptr,&value_count,&max_value_name,&max_value_data,nullptr,nullptr);
+ std::vector<char> value_name(static_cast<std::size_t>(max_value_name)+2);
+ std::vector<BYTE> value_data(std::max<DWORD>(max_value_data,sizeof(DWORD)));
+ for(DWORD i=0;i<value_count;++i){
+  DWORD name_len=static_cast<DWORD>(value_name.size()),data_len=static_cast<DWORD>(value_data.size()),type=0;
+  if(RegEnumValueA(key,i,value_name.data(),&name_len,nullptr,&type,value_data.data(),&data_len)==ERROR_SUCCESS&&type==REG_DWORD&&data_len==sizeof(DWORD)){
+   DWORD value=0;std::memcpy(&value,value_data.data(),sizeof(value));found.insert(value);
+  }
+ }
+ std::vector<char> child_name(static_cast<std::size_t>(max_subkey_name)+2);
+ for(DWORD i=0;i<subkey_count;++i){
+  DWORD name_len=static_cast<DWORD>(child_name.size());
+  if(RegEnumKeyExA(key,i,child_name.data(),&name_len,nullptr,nullptr,nullptr,nullptr)==ERROR_SUCCESS){
+   const std::string child=subkey.empty()?std::string(child_name.data(),name_len):subkey+"\\"+std::string(child_name.data(),name_len);
+   collect_registry_dwords(key,child,found,depth+1);
+  }
+ }
+ RegCloseKey(key);return true;
+}
+bool registry_has_all_dwords(const std::vector<std::string>&hex_values){
+ std::unordered_set<std::uint32_t> found;
+ const HKEY roots[]={HKEY_CLASSES_ROOT,HKEY_CURRENT_USER,HKEY_LOCAL_MACHINE,HKEY_USERS,HKEY_CURRENT_CONFIG};
+ for(HKEY root:roots)collect_registry_dwords(root,"",found);
+ for(const auto&text:hex_values){
+  const auto value=static_cast<std::uint32_t>(std::stoull(text,nullptr,16));
+  if(!found.count(value))return false;
+ }
+ return true;
+}
+#endif
 int run_process(const std::string&program,const std::vector<std::string>&arguments){
  std::vector<std::string> storage;storage.reserve(arguments.size()+1);storage.push_back(program);
  storage.insert(storage.end(),arguments.begin(),arguments.end());
