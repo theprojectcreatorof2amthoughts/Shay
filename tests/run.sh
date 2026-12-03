@@ -1382,6 +1382,31 @@ out=$("$TMP/forlp-numeric-app") || fail "run compiled forlp numeric declarations
 [ "$out" = "$expected" ] || fail "compiled forlp numeric results"
 pass "forlp executes integer and decimal counters consistently in interpreter and native compiler"
 
+cat > "$TMP/osec.shay" <<'EOF'
+$regint whole = 0
+$regdec delay = 0.002
+osec whole
+osec delay
+osec delay / 2
+instxt/>"osec completed"
+EOF
+expected="osec completed"
+out=$("$SHAII" "$TMP/osec.shay") || fail "interpreter osec duration and variables"
+[ "$out" = "$expected" ] || fail "interpreter osec output"
+"$GSHAI" -o "$TMP/osec-app" "$TMP/osec.shay" || fail "compile osec duration and variables"
+out=$("$TMP/osec-app") || fail "run compiled osec duration and variables"
+[ "$out" = "$expected" ] || fail "compiled osec output"
+"$SHAII" --check "$TMP/osec.shay" >/dev/null || fail "osec syntax check"
+cat > "$TMP/osec-negative.shay" <<'EOF'
+osec -0.1
+EOF
+if "$SHAII" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a negative osec duration"; fi
+grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "interpreter negative osec diagnostic"
+"$GSHAI" -o "$TMP/osec-negative-app" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile negative osec test"; }
+if "$TMP/osec-negative-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled program accepted a negative osec duration"; fi
+grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "compiled negative osec diagnostic"
+pass "osec pauses for decimal and variable durations in both runtimes and rejects negative durations"
+
 cat > "$TMP/brew-numeric.shay" <<'EOF'
 brew count = 3
 EOF
