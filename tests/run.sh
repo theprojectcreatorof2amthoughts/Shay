@@ -1407,6 +1407,25 @@ if "$TMP/osec-negative-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled progra
 grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "compiled negative osec diagnostic"
 pass "osec pauses for decimal and variable durations in both runtimes and rejects negative durations"
 
+cat > "$TMP/osec-lib.shaii" <<'EOF'
+$declr pauseit()
+    $regdec delay = 0.001
+    osec delay
+finish
+EOF
+cat > "$TMP/osec-function.shay" <<'EOF'
+$shaiiport "osec-lib.shaii"
+dofunc pauseit
+instxt/>"function pause completed"
+EOF
+expected="function pause completed"
+out=$("$SHAII" "$TMP/osec-function.shay") || fail "interpreter osec inside function"
+[ "$out" = "$expected" ] || fail "interpreter function osec output"
+"$GSHAI" -o "$TMP/osec-function-app" "$TMP/osec-function.shay" || fail "compile osec inside function"
+out=$("$TMP/osec-function-app") || fail "run compiled function osec"
+[ "$out" = "$expected" ] || fail "compiled function osec output"
+pass "osec works inside declared functions in both runtimes"
+
 cat > "$TMP/brew-numeric.shay" <<'EOF'
 brew count = 3
 EOF
