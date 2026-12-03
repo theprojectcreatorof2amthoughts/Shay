@@ -109,6 +109,7 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    if(ctx.variables.count(s.name)&&!locals.count(s.name))used.insert(s.name);
    break;
   case shay::StatementKind::ReturnValue:
+  case shay::StatementKind::Osec:
    collect_expression_uses(s.value,ctx,locals,used);
    break;
   case shay::StatementKind::ForLoop:{
@@ -198,6 +199,8 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name)&&!locals.count(name))
      diagnose(ctx,file,s.line,"unknown variable '"+name+"' inside "+bodyLabel);
+  }else if(s.kind==shay::StatementKind::Osec){
+   validate_expression_names(ctx,file,s.line,s.value,locals,"osec duration");
   }else if(s.kind==shay::StatementKind::ReturnValue){
    if(function_name.empty())diagnose(ctx,file,s.line,"'forw' is only valid inside a function");
    else validate_expression_names(ctx,file,s.line,s.value,locals,"function return expression");
@@ -215,7 +218,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    if(!ctx.classes.count(s.name))diagnose(ctx,file,s.line,"unknown class '"+s.name+"' inside "+bodyLabel);
   }else if(s.kind==shay::StatementKind::LogText&&(!ctx.log_file_name_set&&!ctx.log_file_extension_set)){
    diagnose(ctx,file,s.line,"'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use");
-  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable&&s.kind!=shay::StatementKind::RegistryExec&&s.kind!=shay::StatementKind::RegistryCheck){
+  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::Osec&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable&&s.kind!=shay::StatementKind::RegistryExec&&s.kind!=shay::StatementKind::RegistryCheck){
    diagnose(ctx,file,s.line,"unsupported statement inside function body");
   }
  }
@@ -357,6 +360,8 @@ void load_file(const fs::path&input,BuildContext&ctx){
    validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
    validate_body(ctx,input,s.else_body,{},"elseit block");
+  }else if(s.kind==shay::StatementKind::Osec){
+   validate_expression_names(ctx,input,s.line,s.value,{},"osec duration");
   }else if(s.kind==shay::StatementKind::OutputValue){
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name))diagnose(ctx,input,s.line,"unknown variable '"+name+"'");
