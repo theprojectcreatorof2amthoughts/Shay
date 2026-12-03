@@ -25,6 +25,7 @@ Shay has its own original grammar and vocabulary, including `brew` for variable 
 |---|---|
 | `Zeccur` | A non variable code file |
 | `Shay` | Arabic word for tea (شاي) |
+| `osec` | Pause execution for a numeric duration in seconds; supports decimal values and `$regint` / `$regdec` variables |
 
 ## Imports
 

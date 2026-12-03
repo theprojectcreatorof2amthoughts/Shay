@@ -109,6 +109,7 @@ void collect_statement_uses(const shay::Statement&s,const BuildContext&ctx,const
    if(ctx.variables.count(s.name)&&!locals.count(s.name))used.insert(s.name);
    break;
   case shay::StatementKind::ReturnValue:
+  case shay::StatementKind::Osec:
    collect_expression_uses(s.value,ctx,locals,used);
    break;
   case shay::StatementKind::ForLoop:{
@@ -198,6 +199,8 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name)&&!locals.count(name))
      diagnose(ctx,file,s.line,"unknown variable '"+name+"' inside "+bodyLabel);
+  }else if(s.kind==shay::StatementKind::Osec){
+   validate_expression_names(ctx,file,s.line,s.value,locals,"osec duration");
   }else if(s.kind==shay::StatementKind::ReturnValue){
    if(function_name.empty())diagnose(ctx,file,s.line,"'forw' is only valid inside a function");
    else validate_expression_names(ctx,file,s.line,s.value,locals,"function return expression");
@@ -215,7 +218,7 @@ void validate_body(BuildContext&ctx,const fs::path&file,const std::vector<shay::
    if(!ctx.classes.count(s.name))diagnose(ctx,file,s.line,"unknown class '"+s.name+"' inside "+bodyLabel);
   }else if(s.kind==shay::StatementKind::LogText&&(!ctx.log_file_name_set&&!ctx.log_file_extension_set)){
    diagnose(ctx,file,s.line,"'logit/>' requires '$logindxfl' or '$logindxnm' to be configured before use");
-  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable&&s.kind!=shay::StatementKind::RegistryExec&&s.kind!=shay::StatementKind::RegistryCheck){
+  }else if(s.kind!=shay::StatementKind::OutputText&&s.kind!=shay::StatementKind::OutputTextExit&&s.kind!=shay::StatementKind::LogText&&s.kind!=shay::StatementKind::Osec&&s.kind!=shay::StatementKind::PythonBlock&&s.kind!=shay::StatementKind::InputVariable&&s.kind!=shay::StatementKind::RegistryExec&&s.kind!=shay::StatementKind::RegistryCheck){
    diagnose(ctx,file,s.line,"unsupported statement inside function body");
   }
  }
@@ -357,6 +360,8 @@ void load_file(const fs::path&input,BuildContext&ctx){
    validate_condition_names(ctx,input,s.line,s.condition,{},"ifit condition");
    validate_body(ctx,input,s.body,{},"ifit block");
    validate_body(ctx,input,s.else_body,{},"elseit block");
+  }else if(s.kind==shay::StatementKind::Osec){
+   validate_expression_names(ctx,input,s.line,s.value,{},"osec duration");
   }else if(s.kind==shay::StatementKind::OutputValue){
    for(const auto&name:s.output_names)
     if(!ctx.variables.count(name))diagnose(ctx,input,s.line,"unknown variable '"+name+"'");
@@ -574,6 +579,8 @@ void emit_body(std::ostream&out,const std::vector<shay::Statement>&body,const Bu
     break;
    case shay::StatementKind::ReturnValue:
     out<<indent<<"return ("<<cpp_expression(s.value)<<");\n";break;
+   case shay::StatementKind::Osec:
+    out<<indent<<"{ const double shay_osec_seconds = "<<cpp_expression(s.value)<<"; if(!std::isfinite(shay_osec_seconds)||shay_osec_seconds<0) throw std::runtime_error(\"osec duration must be a finite, non-negative number\"); std::this_thread::sleep_for(std::chrono::duration<double>(shay_osec_seconds)); }\n";break;
    case shay::StatementKind::OutputText:
     out<<indent<<"shay_runtime_write((shay_interpolate("<<cpp_string(s.value)<<", values) + "<<cpp_string("\n")<<").c_str());\n";break;
    case shay::StatementKind::LogText:
@@ -738,7 +745,7 @@ bool write_translation(const BuildContext&ctx,const fs::path&path,bool add_main,
                        const std::vector<std::pair<std::string,std::string>>&ui_events={},
                        const std::string&ui_page="",const fs::path&pyinit_runtime_header={}){
  std::ofstream out(path,std::ios::binary);if(!out)return false;
- out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
+ out<<"#include <algorithm>\n#include <cmath>\n#include <chrono>\n#include <thread>\n#include <cstdio>\n#include <exception>\n#include <fstream>\n#include <filesystem>\n#include <cerrno>\n#include <cstdint>\n#include <cstring>\n#ifdef _WIN32\n#include <winsock2.h>\n#include <ws2tcpip.h>\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#include <process.h>\n#else\n#include <sys/types.h>\n#include <sys/wait.h>\n#include <sys/select.h>\n#include <sys/socket.h>\n#include <netinet/in.h>\n#include <arpa/inet.h>\n#include <unistd.h>\n#endif\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n#include <mutex>\n#include <cstdlib>\n";
  if(ctx.has_python_blocks)out<<"#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include \""<<pyinit_runtime_header.generic_string()<<"\"\n";
  out<<"struct ShayExit {};\n"
        "struct ShayError : std::runtime_error { std::string category; std::size_t line; ShayError(std::string c, std::string m, std::size_t l) : std::runtime_error(c + \": \" + m), category(std::move(c)), line(l) {} };\n"
@@ -903,6 +910,8 @@ static bool shay_registry_has_all_dwords(const std::vector<std::uint32_t>&){retu
     }
     break;
    }
+   case shay::StatementKind::Osec:
+    out<<" { const double shay_osec_seconds = "<<cpp_expression(s.value)<<"; if(!std::isfinite(shay_osec_seconds)||shay_osec_seconds<0) throw std::runtime_error(\"osec duration must be a finite, non-negative number\"); std::this_thread::sleep_for(std::chrono::duration<double>(shay_osec_seconds)); }\n";break;
    case shay::StatementKind::ForLoop:{
      if(s.is_app_launch){
       out<<" { const int shay_launch_status=shay_run_process("<<cpp_string(s.path)<<", {}); ";

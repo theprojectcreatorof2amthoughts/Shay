@@ -34,6 +34,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <chrono>
+#include <thread>
 namespace fs=std::filesystem;
 namespace {
 constexpr char StringMarker='\x01';
@@ -254,6 +256,13 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     if(file.extension()==".shaz"){failure="Zeccurs files are variable-free; 'inpvarforw' is not allowed";success=false;break;}
     if(!ctx.check_only){if(!s.value.empty())shay_runtime_write(s.value.c_str());std::string entered;std::getline(std::cin,entered);ctx.values[s.name]=entered;scope.erase(s.name);ctx.numbers.erase(s.name);}
     else ctx.values.emplace(s.name,std::string());
+    break;
+   }
+   case shay::StatementKind::Osec:{
+    double seconds=0;std::string error;
+    if(!evaluate(s.value,scope,seconds,error)){failure="invalid osec duration: "+error;success=false;break;}
+    if(!std::isfinite(seconds)||seconds<0){failure="osec duration must be a finite, non-negative number";success=false;break;}
+    if(!ctx.check_only)std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
     break;
    }
    case shay::StatementKind::OutputText:
@@ -733,6 +742,13 @@ void execute_file(const fs::path&input,Context&ctx){
     NumberScope scope=ctx.numbers;std::string failure;
     if(!execute_statements(std::vector<shay::Statement>{s},ctx,input,scope,failure))
      diagnose(ctx,input,s.line,failure);
+    break;
+   }
+   case shay::StatementKind::Osec:{
+    double seconds=0;std::string error;
+    if(!evaluate(s.value,ctx.numbers,seconds,error))diagnose(ctx,input,s.line,"invalid osec duration: "+error);
+    else if(!std::isfinite(seconds)||seconds<0)diagnose(ctx,input,s.line,"osec duration must be a finite, non-negative number");
+    else if(!ctx.check_only)std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
     break;
    }
    case shay::StatementKind::DoFunction:{

@@ -76,6 +76,11 @@ Program Parser::parse(){
    valid=consume(TokenKind::Symbol,"/>",program.errors,"expected '/>' after internal Python block marker");
    if(valid)valid=consume(TokenKind::String,"",program.errors,"expected encoded Python source");
    if(valid)statement.python_code=previous().text;
+  }else if(match(TokenKind::Identifier,"osec")){
+   statement.kind=StatementKind::Osec;
+   statement.value=collect_expression(tokens_,current_,"",valid);
+   if(statement.value.empty()){error(program.errors,"osec requires a duration in seconds");valid=false;}
+   if(valid&&peek().kind!=TokenKind::Newline&&!atEnd()){error(program.errors,"osec duration must be a numeric expression");valid=false;}
   }else if(match(TokenKind::Identifier,"runproc")){
    statement.kind=StatementKind::ProcessRun;
    valid=consume(TokenKind::Symbol,"/>",program.errors,"expected '/>' after 'runproc'");
