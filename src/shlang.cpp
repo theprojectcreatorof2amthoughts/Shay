@@ -146,6 +146,192 @@ void warn_about_unused_variables(BuildContext&ctx){
   if(!used.count(declaration.second.name))
    diagnose(ctx,declaration.first,declaration.second.line,"variable '"+declaration.second.name+"' is never used",true);
 }
+struct ObjectVariableDependencies {
+ std::unordered_set<std::string> required;
+ std::unordered_set<std::string> provided;
+};
+void record_object_reads(const std::string&source,const BuildContext&ctx,const std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies){
+ for(const auto&name:expression_names(source))
+  if(ctx.variables.count(name)&&!written.count(name))dependencies.required.insert(name);
+ static const std::regex interpolation(R"(\+_([A-Za-z_][A-Za-z0-9_]*)_\+)");
+ for(std::sregex_iterator it(source.begin(),source.end(),interpolation),end;it!=end;++it){
+  const std::string name=(*it)[1].str();
+  if(ctx.variables.count(name)&&!written.count(name))dependencies.required.insert(name);
+ }
+}
+void record_object_write(const std::string&name,std::unordered_set<std::string>&written){
+ written.insert(name);
+}
+void analyze_object_function(const std::string&name,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions);
+void analyze_object_class(const std::string&name,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions,std::unordered_set<std::string>&active_classes){
+ if(!active_classes.insert(name).second)return;
+ auto found=ctx.classes.find(name);
+ if(found!=ctx.classes.end())for(const auto&method:found->second)
+  analyze_object_function(method,ctx,written,dependencies,active_functions);
+ active_classes.erase(name);
+}
+void analyze_object_statements(const std::vector<shay::Statement>&statements,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions,std::unordered_set<std::string>&active_classes){
+ for(const auto&s:statements){
+  if(s.kind!=shay::StatementKind::DeclareFunction&&s.kind!=shay::StatementKind::DeclareClass){
+   record_object_reads(s.value,ctx,written,dependencies);
+   record_object_reads(s.condition,ctx,written,dependencies);
+   record_object_reads(s.update,ctx,written,dependencies);
+   record_object_reads(s.path,ctx,written,dependencies);
+  }
+  switch(s.kind){
+   case shay::StatementKind::Declare:
+    record_object_reads(s.value,ctx,written,dependencies);
+    record_object_write(s.name,written);
+    break;
+   case shay::StatementKind::InputVariable:
+   case shay::StatementKind::FileRead:
+    record_object_write(s.name,written);
+    break;
+   case shay::StatementKind::OutputValue:
+    for(const auto&name:s.output_names)
+     if(ctx.variables.count(name)&&!written.count(name))dependencies.required.insert(name);
+    break;
+   case shay::StatementKind::OutputCall:
+    for(const auto&argument:s.arguments)record_object_reads(argument,ctx,written,dependencies);
+    analyze_object_function(s.name,ctx,written,dependencies,active_functions);
+    break;
+   case shay::StatementKind::DoFunction:
+    analyze_object_function(s.name,ctx,written,dependencies,active_functions);
+    break;
+   case shay::StatementKind::ExecuteClass:
+    analyze_object_class(s.name,ctx,written,dependencies,active_functions,active_classes);
+    break;
+   case shay::StatementKind::If:{
+    record_object_reads(s.condition,ctx,written,dependencies);
+    auto then_written=written,else_written=written;
+    analyze_object_statements(s.body,ctx,then_written,dependencies,active_functions,active_classes);
+    analyze_object_statements(s.else_body,ctx,else_written,dependencies,active_functions,active_classes);
+    std::unordered_set<std::string>guaranteed;
+    for(const auto&name:then_written)if(else_written.count(name))guaranteed.insert(name);
+    written=std::move(guaranteed);
+    break;
+   }
+   case shay::StatementKind::ForLoop:{
+    record_object_reads(s.value,ctx,written,dependencies);
+    record_object_reads(s.condition,ctx,written,dependencies);
+    if(s.update.size()>s.name.size()+1)record_object_reads(s.update.substr(s.name.size()+1),ctx,written,dependencies);
+    auto loop_written=written;
+    analyze_object_statements(s.body,ctx,loop_written,dependencies,active_functions,active_classes);
+    break;
+   }
+   case shay::StatementKind::TryCatch:{
+    auto try_written=written,catch_written=written;
+    analyze_object_statements(s.body,ctx,try_written,dependencies,active_functions,active_classes);
+    analyze_object_statements(s.else_body,ctx,catch_written,dependencies,active_functions,active_classes);
+    std::unordered_set<std::string>guaranteed;
+    for(const auto&name:try_written)if(catch_written.count(name))guaranteed.insert(name);
+    written=std::move(guaranteed);
+    break;
+   }
+   case shay::StatementKind::ReturnValue:
+   case shay::StatementKind::Osec:
+    record_object_reads(s.value,ctx,written,dependencies);
+    break;
+   case shay::StatementKind::LogFileExtension:
+   case shay::StatementKind::LogFileName:
+    if(s.dynamic_value)record_object_reads(s.name,ctx,written,dependencies);
+    break;
+   case shay::StatementKind::ListAppend:
+   case shay::StatementKind::ListSet:
+   case shay::StatementKind::ListRemove:
+   case shay::StatementKind::MapSet:
+   case shay::StatementKind::MapRemove:
+   case shay::StatementKind::SetAdd:
+   case shay::StatementKind::SetRemove:
+    if(ctx.variables.count(s.name)&&!written.count(s.name))dependencies.required.insert(s.name);
+    record_object_reads(s.value,ctx,written,dependencies);
+    record_object_write(s.name,written);
+    break;
+   case shay::StatementKind::SetContains:
+    if(ctx.variables.count(s.name)&&!written.count(s.name))dependencies.required.insert(s.name);
+    record_object_reads(s.value,ctx,written,dependencies);
+    break;
+   case shay::StatementKind::DeclareFunction:
+   case shay::StatementKind::DeclareClass:
+    break;
+   default:
+    break;
+  }
+ }
+}
+void analyze_object_function(const std::string&name,const BuildContext&ctx,std::unordered_set<std::string>&written,ObjectVariableDependencies&dependencies,std::unordered_set<std::string>&active_functions){
+ if(!active_functions.insert(name).second)return;
+ auto found=ctx.functions.find(name);
+ if(found!=ctx.functions.end()){
+  auto function_written=written;
+  const std::unordered_set<std::string>parameters(found->second.parameters.begin(),found->second.parameters.end());
+  function_written.insert(parameters.begin(),parameters.end());
+  std::unordered_set<std::string>active_classes;
+  analyze_object_statements(found->second.body,ctx,function_written,dependencies,active_functions,active_classes);
+  for(const auto&name:function_written)
+   if(ctx.variables.count(name)&&!parameters.count(name))written.insert(name);
+ }
+ active_functions.erase(name);
+}
+ObjectVariableDependencies collect_object_dependencies(const BuildContext&ctx){
+ ObjectVariableDependencies dependencies;
+ std::unordered_set<std::string>written,active_functions,active_classes;
+ analyze_object_statements(ctx.statements,ctx,written,dependencies,active_functions,active_classes);
+ dependencies.provided=std::move(written);
+ return dependencies;
+}
+fs::path object_dependency_path(const fs::path&object){
+ fs::path path=object;path+=".shaydeps";return path;
+}
+bool write_object_dependencies(const fs::path&object,const ObjectVariableDependencies&dependencies){
+ std::ofstream out(object_dependency_path(object),std::ios::binary|std::ios::trunc);
+ if(!out)return false;
+ out<<"SHAYOBJDEP1\n";
+ for(const auto&name:dependencies.required)out<<"R "<<name<<"\n";
+ for(const auto&name:dependencies.provided)out<<"W "<<name<<"\n";
+ return static_cast<bool>(out);
+}
+bool read_object_dependencies(const fs::path&object,ObjectVariableDependencies&dependencies){
+ std::ifstream in(object_dependency_path(object),std::ios::binary);
+ if(!in)return false;
+ std::string header;if(!std::getline(in,header)||header!="SHAYOBJDEP1")return false;
+ char kind=0;std::string name;
+ while(in>>kind>>name){
+  if(kind=='R')dependencies.required.insert(name);
+  else if(kind=='W')dependencies.provided.insert(name);
+  else return false;
+ }
+ return in.eof();
+}
+bool validate_object_order(const std::vector<fs::path>&inputs){
+ std::vector<ObjectVariableDependencies>dependencies(inputs.size());
+ std::size_t metadata_count=0;
+ for(std::size_t i=0;i<inputs.size();++i)
+  if(read_object_dependencies(inputs[i],dependencies[i]))++metadata_count;
+ if(metadata_count!=inputs.size()){
+  std::cerr<<"shlang: warning: cannot fully check .sho order because dependency metadata is missing; rebuild all objects with this shlang version\n";
+  return true;
+ }
+ bool valid=true;
+ for(std::size_t i=0;i<inputs.size();++i){
+  for(const auto&name:dependencies[i].required){
+   bool provided_earlier=false;
+   for(std::size_t j=0;j<i;++j)
+    if(dependencies[j].provided.count(name)){provided_earlier=true;break;}
+   if(provided_earlier)continue;
+   for(std::size_t j=i+1;j<inputs.size();++j){
+    if(!dependencies[j].provided.count(name))continue;
+    std::cerr<<"shlang: .sho order error: '"<<inputs[i].string()<<"' reads shared variable '"<<name
+             <<"' before '"<<inputs[j].string()<<"' provides it\n"
+             <<"shlang: place '"<<inputs[j].filename().string()<<"' before '"<<inputs[i].filename().string()<<"' in the link command\n";
+    valid=false;
+    break;
+   }
+  }
+ }
+ return valid;
+}
+
 void validate_expression_names(BuildContext&ctx,const fs::path&file,std::size_t line,const std::string&source,const std::unordered_set<std::string>&locals,const std::string&label){
  for(const auto&name:expression_names(source))if(!ctx.variables.count(name)&&!locals.count(name)&&name!="true"&&name!="false"&&name!="andit"&&name!="orit"&&name!="notit")
   diagnose(ctx,file,line,label+" references unknown variable '"+name+"'");
@@ -1165,6 +1351,7 @@ int main(int argc,char**argv){
   }
   std::unordered_set<std::string> symbols;
   for(const auto&input:inputs)if(!symbols.insert(object_entry_symbol(input)).second){std::cerr<<"shlang: object files have colliding entry names (same filename stem)\n";return 2;}
+  if(!validate_object_order(inputs))return 2;
  }else{
   if(output.empty()&&inputs.size()!=1){std::cerr<<"shlang: multiple source files require an explicit output path\n";return 2;}
   for(const auto&input:inputs)
@@ -1209,6 +1396,8 @@ int main(int argc,char**argv){
  }
  BuildContext context;
  for(const auto&input:inputs)load_file(input,context);
+ ObjectVariableDependencies object_dependencies;
+ if(object_mode)object_dependencies=collect_object_dependencies(context);
  if(context.has_python_blocks&&!context.pyinit_preprocessing_failed){
   const std::unordered_set<std::string>required={"python.exe","pyhost.py","python313.dll","python313.zip","python313._pth"};
   std::unordered_set<std::string>available;
@@ -1367,6 +1556,11 @@ int main(int argc,char**argv){
 #endif
  std::error_code ignored;fs::remove(temp,ignored);
  if(status!=0){fs::remove(output,ignored);std::cerr<<"shlang: native compiler/linker failed\n";return 1;}
+ if(object_mode&&!write_object_dependencies(output,object_dependencies)){
+  fs::remove(output,ignored);
+  std::cerr<<"shlang: cannot write .sho dependency metadata '"<<object_dependency_path(output).string()<<"'\n";
+  return 1;
+ }
  for(const auto&artifact:ui_artifacts){
   std::ofstream generated_file(artifact.path,std::ios::binary|std::ios::trunc);
   if(!generated_file){std::cerr<<"shlang: cannot write generated UI file '"<<artifact.path.string()<<"'\n";return 1;}

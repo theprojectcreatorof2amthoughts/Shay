@@ -19,6 +19,47 @@ pass "ishai interpreter version"
 "$SHLANG" --version | grep -q 'shlang' || fail "compiler version"
 pass "shlang compiler version"
 
+# The linker rejects .sho objects when a later object provides a variable
+# that an earlier object reads before defining it.
+cat > "$TMP/shared-order.shaii" <<'EOF'
+$classfunc !serial
+    $declrmthd serial
+        inpvarforw/>sn "Serial: "
+    finish
+finish
+EOF
+cat > "$TMP/shared-order-provider.shay" <<'EOF'
+$shaiiport "shared-order.shaii"
+inpvarforw/>opt "Continue? "
+ifit opt == "y"
+    $doclass !serial
+exec
+EOF
+cat > "$TMP/shared-order-consumer.shay" <<'EOF'
+$shaiiport "shared-order.shaii"
+ifit sn == "112233445"
+    instxt/>"serial accepted"
+exec
+EOF
+"$SHLANG" -ob "$TMP/shared-order-provider.sho" "$TMP/shared-order-provider.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile .sho provider"; }
+"$SHLANG" -ob "$TMP/shared-order-consumer.sho" "$TMP/shared-order-consumer.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile .sho consumer"; }
+[ -f "$TMP/shared-order-provider.sho.shaydeps" ] || fail "provider dependency metadata"
+[ -f "$TMP/shared-order-consumer.sho.shaydeps" ] || fail "consumer dependency metadata"
+"$SHLANG" -o "$TMP/shared-order-correct" "$TMP/shared-order-provider.sho" "$TMP/shared-order-consumer.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link correctly ordered .sho objects"; }
+if "$SHLANG" -o "$TMP/shared-order-reversed" "$TMP/shared-order-consumer.sho" "$TMP/shared-order-provider.sho" >"$TMP/out" 2>"$TMP/err"; then
+ fail "linker accepted .sho objects with a read-before-provider dependency"
+fi
+grep -q ".sho order error" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing .sho order diagnostic"; }
+grep -q "shared variable 'sn'" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing shared-variable name in .sho order diagnostic"; }
+pass "shlang detects shared-variable dependencies and rejects reversed .sho link order"
+
+# Older .sho files without metadata remain linkable, but cannot be fully checked.
+rm -f "$TMP/shared-order-provider.sho.shaydeps" "$TMP/shared-order-consumer.sho.shaydeps"
+"$SHLANG" -o "$TMP/shared-order-legacy" "$TMP/shared-order-provider.sho" "$TMP/shared-order-consumer.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link legacy .sho objects"; }
+grep -q "dependency metadata is missing" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing legacy-object warning"; }
+pass "legacy .sho objects remain linkable with a metadata warning"
+
+
 cat > "$TMP/string-interpolation.shay" <<'EOF'
 brew name = "Yamen"
 $regint count = 3
