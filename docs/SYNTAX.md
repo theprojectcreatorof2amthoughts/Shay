@@ -45,7 +45,7 @@ instxt/>"Hello, +_name_+!"
 logit/>"Processed +_count_+ records for +_name_+."
 \`\`\`
 
-Interpolation is evaluated when the output statement runs, in both `shaii` and compiled `gshai` programs. Undefined values interpolate as the literal text `undef`, distinct from the string value `"undef"`. A missing variable produces an `unknown interpolation variable` runtime error. Text that does not form a valid `+_identifier_+` placeholder is kept literally.
+Interpolation is evaluated when the output statement runs, in both `ishai` and compiled `shlang` programs. Undefined values interpolate as the literal text `undef`, distinct from the string value `"undef"`. A missing variable produces an `unknown interpolation variable` runtime error. Text that does not form a valid `+_identifier_+` placeholder is kept literally.
 
 ## Log files
 
@@ -105,7 +105,7 @@ ifit (age >= 18 andit score > 70) orit score == 100
 exec
 ```
 
-Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics. String equality comparisons use a variable on the left and a quoted string value on the right; use \`==\`, \`=\`, or \`!=\`. This is useful for input values, which are read as strings. For example, \`ifit answer == "y"\` and \`ifit serial == "9384531"\`. Quoted string values are not valid on the left side. An embedded text file can be used as the right-hand side of a string comparison with `{["file.txt"]}`. The file is treated as a list: each non-empty line is one exact accepted value. The interpreter reads the file relative to the `.shay` source file, while `gshai` embeds its contents into standalone executables and `.sho` objects, so compiled programs do not need the original `.txt` file at runtime.
+Logical precedence is `notit`, then `andit`, then `orit`. Parentheses can group conditions. The interpreter and native compiler share these condition semantics. String equality comparisons use a variable on the left and a quoted string value on the right; use \`==\`, \`=\`, or \`!=\`. This is useful for input values, which are read as strings. For example, \`ifit answer == "y"\` and \`ifit serial == "9384531"\`. Quoted string values are not valid on the left side. An embedded text file can be used as the right-hand side of a string comparison with `{["file.txt"]}`. The file is treated as a list: each non-empty line is one exact accepted value. The interpreter reads the file relative to the `.shay` source file, while `shlang` embeds its contents into standalone executables and `.sho` objects, so compiled programs do not need the original `.txt` file at runtime.
 
 Conditional bodies currently support output statements, function calls, nested conditionals, and an optional `elseit` fallback branch; other statements are not implemented yet.
 
@@ -168,14 +168,14 @@ Imports first resolve beside the importing file. `$shaiiport` additionally searc
 
 ## Toolchain
 
-- `shaii` is the interpreter. It executes source files and supports `--check`.
-- `gshai` is the compiler.
-- `gshai -ob program.shay` emits `program.sho`, a native relocatable object.
-- `gshai -o program.shay` emits a standalone executable named `program`.
-- `gshai -o output-path program.shay` chooses the executable path.
-- `gshai -ob output.sho program.shay` chooses the object path.
-- `gshai -o output src/main.shay src/ui.shay src/tasks.shaz` compiles multiple source roots into one executable in the supplied order.
-- `gshai -ob output.sho src/main.shay src/ui.shay` compiles multiple source roots into one relocatable object.
+- `ishai` is the interpreter. It executes source files and supports `--check`.
+- `shlang` is the compiler.
+- `shlang -ob program.shay` emits `program.sho`, a native relocatable object.
+- `shlang -o program.shay` emits a standalone executable named `program`.
+- `shlang -o output-path program.shay` chooses the executable path.
+- `shlang -ob output.sho program.shay` chooses the object path.
+- `shlang -o output src/main.shay src/ui.shay src/tasks.shaz` compiles multiple source roots into one executable in the supplied order.
+- `shlang -ob output.sho src/main.shay src/ui.shay` compiles multiple source roots into one relocatable object.
 
 When multiple source roots are supplied, they share one program namespace and runtime state. Imports are resolved relative to the file that contains each import, and duplicate imports are loaded once. An explicit output path is required for multi-source compilation.
 
