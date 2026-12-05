@@ -202,7 +202,7 @@ A `##` comment runs to the end of the line.
 
 ## Frontend
 
-The shared frontend tokenizes source into identifiers, numbers, strings, symbols, and line boundaries. The parser converts those tokens into a statement AST. Lexer and parser diagnostics include source line information.
+The shared frontend tokenizes source into identifiers, numbers, strings, symbols, and line boundaries. The parser converts those tokens into a statement AST. Lexer and parser diagnostics report file, line, and column, with source snippets and caret markers in both `ishai` and `shlang`.
 
 ## Not yet part of the grammar
 
