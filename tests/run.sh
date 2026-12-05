@@ -712,6 +712,16 @@ grep -q "~~~~~~~~~~~~\^" "$TMP/err" || fail "compiler diagnostic caret underline
 pass "shlang diagnostics display the source line and pinpoint the offending identifier"
 grep -q "source-location.shay:2:9: error:" "$TMP/err" || fail "compiler diagnostic line and column"
 
+if "$ISHAI" --check "$TMP/source-location.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted invalid source-location test"; fi
+grep -q "source-location.shay:2:9: error:" "$TMP/err" || fail "interpreter diagnostic line and column"
+grep -q "insval/>missing_value" "$TMP/err" || fail "interpreter diagnostic source line"
+grep -q "        \\^" "$TMP/err" || fail "interpreter diagnostic caret location"
+pass "ishai diagnostics display matching source locations, snippets, and carets"
+if CLICOLOR_FORCE=1 "$ISHAI" --check "$TMP/source-location.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted colored diagnostic test"; fi
+esc=$(printf '\\033')
+grep -q "${esc}\\\\[1;31merror${esc}\\\\[0m" "$TMP/err" || fail "interpreter diagnostic error color"
+pass "ishai highlights errors in red"
+
 cat > "$TMP/warning-location.shay" <<'EOF'
 brew unused_value = "not used"
 instxt/>"done"
