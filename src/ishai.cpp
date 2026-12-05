@@ -171,7 +171,7 @@ void diagnose(Context&ctx,const fs::path&file,std::size_t line,const std::string
     }
    }
    if(!diagnostic.column){
-    const auto first_code=diagnostic.source_line.find_first_not_of(" \\t\\r");
+    const auto first_code=diagnostic.source_line.find_first_not_of(" \t\r");
     diagnostic.column=first_code==std::string::npos?1:first_code+1;
    }
   }
@@ -197,13 +197,13 @@ void print_diagnostics(const Context&ctx){
  for(const auto&d:ctx.diagnostics){
   std::cerr<<(color?location_color:"")<<d.file.string()<<':'<<d.line<<':'<<d.column
            <<(color?reset:"")<<": "<<(color?error_color:"")<<"error"<<(color?reset:"")
-           <<": "<<d.message<<'\\n';
+           <<": "<<d.message<<'\n';
   if(!d.source_line.empty()){
-   std::cerr<<"    "<<d.source_line<<'\\n'<<"    ";
+   std::cerr<<"    "<<d.source_line<<'\n'<<"    ";
    for(std::size_t i=0;i+1<d.column&&i<d.source_line.size();++i)
-    std::cerr<<(d.source_line[i]=='\\t'?'\\t':' ');
+    std::cerr<<(d.source_line[i]=='\t'?'\t':' ');
    if(color)std::cerr<<error_color;
-   std::cerr<<'^'<<(color?reset:"")<<'\\n';
+   std::cerr<<'^'<<(color?reset:"")<<'\n';
   }
  }
 }
