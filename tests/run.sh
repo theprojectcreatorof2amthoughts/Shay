@@ -31,7 +31,6 @@ EOF
 cat > "$TMP/shared-order-provider.shay" <<'EOF'
 $shaiiport "shared-order.shaii"
 $doclass !serial
-exec
 EOF
 cat > "$TMP/shared-order-consumer.shay" <<'EOF'
 $shaiiport "shared-order.shaii"
