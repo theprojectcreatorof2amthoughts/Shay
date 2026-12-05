@@ -175,7 +175,6 @@ void analyze_object_statements(const std::vector<shay::Statement>&statements,con
   if(s.kind!=shay::StatementKind::DeclareFunction&&s.kind!=shay::StatementKind::DeclareClass){
    record_object_reads(s.value,ctx,written,dependencies);
    record_object_reads(s.condition,ctx,written,dependencies);
-   record_object_reads(s.update,ctx,written,dependencies);
    record_object_reads(s.path,ctx,written,dependencies);
   }
   switch(s.kind){
