@@ -265,6 +265,7 @@ void analyze_object_function(const std::string&name,const BuildContext&ctx,std::
   auto function_written=written;
   const std::unordered_set<std::string>parameters(found->second.parameters.begin(),found->second.parameters.end());
   function_written.insert(parameters.begin(),parameters.end());
+  if(found->second.has_return)record_object_reads(found->second.value,ctx,function_written,dependencies);
   std::unordered_set<std::string>active_classes;
   analyze_object_statements(found->second.body,ctx,function_written,dependencies,active_functions,active_classes);
   for(const auto&name:function_written)
