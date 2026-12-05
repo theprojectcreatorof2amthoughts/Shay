@@ -1382,49 +1382,49 @@ out=$("$TMP/forlp-numeric-app") || fail "run compiled forlp numeric declarations
 [ "$out" = "$expected" ] || fail "compiled forlp numeric results"
 pass "forlp executes integer and decimal counters consistently in interpreter and native compiler"
 
-cat > "$TMP/osec.shay" <<'EOF'
+cat > "$TMP/timeo.shay" <<'EOF'
 $regint whole = 0
 $regdec delay = 0.002
-osec whole
-osec delay
-osec delay / 2
-instxt/>"osec completed"
+timeo whole
+timeo delay
+timeo delay / 2
+instxt/>"timeo completed"
 EOF
-expected="osec completed"
-out=$("$ISHAI" "$TMP/osec.shay") || fail "interpreter osec duration and variables"
-[ "$out" = "$expected" ] || fail "interpreter osec output"
-"$SHLANG" -o "$TMP/osec-app" "$TMP/osec.shay" || fail "compile osec duration and variables"
-out=$("$TMP/osec-app") || fail "run compiled osec duration and variables"
-[ "$out" = "$expected" ] || fail "compiled osec output"
-"$ISHAI" --check "$TMP/osec.shay" >/dev/null || fail "osec syntax check"
-cat > "$TMP/osec-negative.shay" <<'EOF'
-osec -0.1
+expected="timeo completed"
+out=$("$ISHAI" "$TMP/timeo.shay") || fail "interpreter timeo duration and variables"
+[ "$out" = "$expected" ] || fail "interpreter timeo output"
+"$SHLANG" -o "$TMP/timeo-app" "$TMP/timeo.shay" || fail "compile timeo duration and variables"
+out=$("$TMP/timeo-app") || fail "run compiled timeo duration and variables"
+[ "$out" = "$expected" ] || fail "compiled timeo output"
+"$ISHAI" --check "$TMP/timeo.shay" >/dev/null || fail "timeo syntax check"
+cat > "$TMP/timeo-negative.shay" <<'EOF'
+timeo -0.1
 EOF
-if "$ISHAI" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a negative osec duration"; fi
-grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "interpreter negative osec diagnostic"
-"$SHLANG" -o "$TMP/osec-negative-app" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile negative osec test"; }
-if "$TMP/osec-negative-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled program accepted a negative osec duration"; fi
-grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "compiled negative osec diagnostic"
-pass "osec pauses for decimal and variable durations in both runtimes and rejects negative durations"
+if "$ISHAI" "$TMP/timeo-negative.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a negative timeo duration"; fi
+grep -q "timeo duration must be a finite, non-negative number" "$TMP/err" || fail "interpreter negative timeo diagnostic"
+"$SHLANG" -o "$TMP/timeo-negative-app" "$TMP/timeo-negative.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile negative timeo test"; }
+if "$TMP/timeo-negative-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled program accepted a negative timeo duration"; fi
+grep -q "timeo duration must be a finite, non-negative number" "$TMP/err" || fail "compiled negative timeo diagnostic"
+pass "timeo pauses for decimal and variable durations in both runtimes and rejects negative durations"
 
-cat > "$TMP/osec-lib.shaii" <<'EOF'
+cat > "$TMP/timeo-lib.shaii" <<'EOF'
 $declr pauseit()
     $regdec delay = 0.001
-    osec delay
+    timeo delay
 finish
 EOF
-cat > "$TMP/osec-function.shay" <<'EOF'
-$shaiiport "osec-lib.shaii"
+cat > "$TMP/timeo-function.shay" <<'EOF'
+$shaiiport "timeo-lib.shaii"
 dofunc pauseit
 instxt/>"function pause completed"
 EOF
 expected="function pause completed"
-out=$("$ISHAI" "$TMP/osec-function.shay") || fail "interpreter osec inside function"
-[ "$out" = "$expected" ] || fail "interpreter function osec output"
-"$SHLANG" -o "$TMP/osec-function-app" "$TMP/osec-function.shay" || fail "compile osec inside function"
-out=$("$TMP/osec-function-app") || fail "run compiled function osec"
-[ "$out" = "$expected" ] || fail "compiled function osec output"
-pass "osec works inside declared functions in both runtimes"
+out=$("$ISHAI" "$TMP/timeo-function.shay") || fail "interpreter timeo inside function"
+[ "$out" = "$expected" ] || fail "interpreter function timeo output"
+"$SHLANG" -o "$TMP/timeo-function-app" "$TMP/timeo-function.shay" || fail "compile timeo inside function"
+out=$("$TMP/timeo-function-app") || fail "run compiled function timeo"
+[ "$out" = "$expected" ] || fail "compiled function timeo output"
+pass "timeo works inside declared functions in both runtimes"
 
 cat > "$TMP/brew-numeric.shay" <<'EOF'
 brew count = 3
