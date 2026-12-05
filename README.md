@@ -87,7 +87,7 @@ elseit
 exec
 ```
 
-The current implementation supports string output, literal variable declarations, line-based input with `inpvarforw/>name`, variable output, imported functions, numeric-returning functions, void functions with statement bodies, numeric comparisons, and logical condition operators (`andit`, `orit`, and `notit`). Parentheses group logical conditions, with precedence `notit` then `andit` then `orit`. It also supports `ifit` blocks inside functions, function calls, imports, duplicate-import protection, circular-import detection, and source-located diagnostics. A function may use `forw expression` for a numeric return, or contain statements followed by `finish` for a void function.
+The current implementation supports string output, literal variable declarations, line-based input with `inpvarforw/>name`, variable output, imported functions, numeric-returning functions, void functions with statement bodies, numeric comparisons, and logical condition operators (`andit`, `orit`, and `notit`). Parentheses group logical conditions, with precedence `notit` then `andit` then `orit`. It also supports `ifit` blocks inside functions, function calls, imports, duplicate-import protection, circular-import detection, and file, line, and column diagnostics with source snippets and caret markers in both tools. A function may use `forw expression` for a numeric return, or contain statements followed by `finish` for a void function.
 
 ### Numeric variables and counting loops
 
