@@ -181,6 +181,21 @@ When multiple source roots are supplied, they share one program namespace and ru
 
 The compiler currently translates the supported Shay statement subset into native C++ code and invokes the host C++ compiler/linker. It embeds the small runtime write primitive into generated outputs. This is a native compilation workflow, but it is not yet a direct machine-code backend.
 
+## Execution pause
+
+Use `timeo` to pause the current execution thread for a duration in seconds. It accepts integer or decimal expressions and numeric variables such as `$regint` and `$regdec`.
+
+```shay
+timeo 2
+timeo 0.5
+
+$regdec delay = 1.25
+timeo delay
+timeo delay / 2
+```
+
+Negative or non-finite durations are runtime errors. `ishai --check` validates the expression without waiting.
+
 ## Comments
 
 A `##` comment runs to the end of the line.
