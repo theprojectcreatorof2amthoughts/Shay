@@ -41,7 +41,7 @@ namespace {
 constexpr char StringMarker='\x01';
 constexpr char UndefinedMarker='\x02';
 std::string value_text(const std::string&value){return !value.empty()&&value.front()==UndefinedMarker?"undef":value;}
-struct Diagnostic{fs::path file;std::size_t line;std::string message;};
+struct Diagnostic{fs::path file;std::size_t line;std::size_t column;std::string message;std::string source_line;};
 struct Context{
  std::unordered_map<std::string,std::string> values;
  std::unordered_map<std::string,double> numbers;
@@ -54,6 +54,7 @@ struct Context{
  fs::path py_runtime_dir;
  std::unique_ptr<shay::PythonSession> python_session;
  std::vector<Diagnostic> diagnostics;
+ std::unordered_map<std::string,std::vector<std::string>> source_lines;
  bool check_only=false;
  std::unordered_map<std::string,std::string> failures;
  std::unordered_set<std::string> handled_failures;
@@ -152,7 +153,58 @@ int run_process(const std::string&program,const std::vector<std::string>&argumen
 }
 struct ReturnFlow{bool returned=false;double value=0;};
 bool execute_python_block(const shay::Statement& statement, Context& ctx, std::string& failure);
-void diagnose(Context&ctx,const fs::path&file,std::size_t line,const std::string&message){ctx.diagnostics.push_back({file,line,message});}
+void diagnose(Context&ctx,const fs::path&file,std::size_t line,const std::string&message,std::size_t column=0){
+ Diagnostic diagnostic;diagnostic.file=file;diagnostic.line=line;diagnostic.column=column;diagnostic.message=message;
+ const auto source=ctx.source_lines.find(file.string());
+ if(source!=ctx.source_lines.end()&&line>0&&line<=source->second.size()){
+  diagnostic.source_line=source->second[line-1];
+  if(!diagnostic.column){
+   const auto first=message.find('\'');
+   if(first!=std::string::npos){
+    const auto last=message.find('\'',first+1);
+    if(last!=std::string::npos&&last>first+1){
+     const std::string target=message.substr(first+1,last-first-1);
+     const auto at=diagnostic.source_line.find(target);
+     if(at!=std::string::npos)diagnostic.column=at+1;
+    }
+   }
+   if(!diagnostic.column){
+    const auto first_code=diagnostic.source_line.find_first_not_of(" \\t\\r");
+    diagnostic.column=first_code==std::string::npos?1:first_code+1;
+   }
+  }
+ }else if(!diagnostic.column)diagnostic.column=1;
+ ctx.diagnostics.push_back(std::move(diagnostic));
+}
+bool diagnostics_color_enabled(){
+ const char*no_color=std::getenv("NO_COLOR");if(no_color&&*no_color)return false;
+ const char*clicolor=std::getenv("CLICOLOR");if(clicolor&&std::string(clicolor)=="0")return false;
+ const char*term=std::getenv("TERM");if(term&&std::string(term)=="dumb")return false;
+ const char*force=std::getenv("CLICOLOR_FORCE");if(force&&*force&&std::string(force)!="0")return true;
+#ifdef _WIN32
+ return _isatty(_fileno(stderr))!=0;
+#else
+ return isatty(fileno(stderr))!=0;
+#endif
+}
+void print_diagnostics(const Context&ctx){
+ const bool color=diagnostics_color_enabled();
+ constexpr const char*reset="\\033[0m";
+ constexpr const char*location_color="\\033[1;36m";
+ constexpr const char*error_color="\\033[1;31m";
+ for(const auto&d:ctx.diagnostics){
+  std::cerr<<(color?location_color:"")<<d.file.string()<<':'<<d.line<<':'<<d.column
+           <<(color?reset:"")<<": "<<(color?error_color:"")<<"error"<<(color?reset:"")
+           <<": "<<d.message<<'\\n';
+  if(!d.source_line.empty()){
+   std::cerr<<"    "<<d.source_line<<'\\n'<<"    ";
+   for(std::size_t i=0;i+1<d.column&&i<d.source_line.size();++i)
+    std::cerr<<(d.source_line[i]=='\\t'?'\\t':' ');
+   if(color)std::cerr<<error_color;
+   std::cerr<<'^'<<(color?reset:"")<<'\\n';
+  }
+ }
+}
 bool evaluate(const std::string&source,const NumberScope&values,double&result,std::string&error){
  shay::NumericExpression expression(source,values);return expression.evaluate(result,error);
 }
@@ -258,10 +310,10 @@ bool execute_statements(const std::vector<shay::Statement>&statements,Context&ct
     else ctx.values.emplace(s.name,std::string());
     break;
    }
-   case shay::StatementKind::Osec:{
+   case shay::StatementKind::Timeo:{
     double seconds=0;std::string error;
-    if(!evaluate(s.value,scope,seconds,error)){failure="invalid osec duration: "+error;success=false;break;}
-    if(!std::isfinite(seconds)||seconds<0){failure="osec duration must be a finite, non-negative number";success=false;break;}
+    if(!evaluate(s.value,scope,seconds,error)){failure="invalid timeo duration: "+error;success=false;break;}
+    if(!std::isfinite(seconds)||seconds<0){failure="timeo duration must be a finite, non-negative number";success=false;break;}
     if(!ctx.check_only)std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
     break;
    }
@@ -660,6 +712,11 @@ void execute_file(const fs::path&input,Context&ctx){
   std::ifstream stream(input,std::ios::binary);if(!stream){diagnose(ctx,input,1,"cannot open source file");return;}
   raw_source.assign(std::istreambuf_iterator<char>(stream),{});
  }
+ {
+  std::istringstream lines(raw_source);std::string text;
+  auto&stored=ctx.source_lines[input.string()];
+  while(std::getline(lines,text))stored.push_back(text);
+ }
  std::string source=raw_source;
  shay::discover_shaye_entries(input);
  if (!prepare_python_blocks(raw_source, source, input, ctx)) return;
@@ -671,8 +728,8 @@ void execute_file(const fs::path&input,Context&ctx){
   }
  }
  shay::Lexer lexer(source);const auto tokens=lexer.scan();shay::Parser parser(tokens);const shay::Program program=parser.parse();
- for(const auto&e:lexer.errors())diagnose(ctx,input,e.line,e.message);
- for(const auto&e:program.errors)diagnose(ctx,input,e.line,e.message);
+ for(const auto&e:lexer.errors())diagnose(ctx,input,e.line,e.message,e.column);
+ for(const auto&e:program.errors)diagnose(ctx,input,e.line,e.message,e.column);
  ctx.active.insert(key);
  for(const auto&s:program.statements){
   if(ctx.exit_requested)break;
@@ -744,10 +801,10 @@ void execute_file(const fs::path&input,Context&ctx){
      diagnose(ctx,input,s.line,failure);
     break;
    }
-   case shay::StatementKind::Osec:{
+   case shay::StatementKind::Timeo:{
     double seconds=0;std::string error;
-    if(!evaluate(s.value,ctx.numbers,seconds,error))diagnose(ctx,input,s.line,"invalid osec duration: "+error);
-    else if(!std::isfinite(seconds)||seconds<0)diagnose(ctx,input,s.line,"osec duration must be a finite, non-negative number");
+    if(!evaluate(s.value,ctx.numbers,seconds,error))diagnose(ctx,input,s.line,"invalid timeo duration: "+error);
+    else if(!std::isfinite(seconds)||seconds<0)diagnose(ctx,input,s.line,"timeo duration must be a finite, non-negative number");
     else if(!ctx.check_only)std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
     break;
    }
