@@ -40,13 +40,13 @@ jobs:
           cmd /c pyinit\build.bat
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:HOME = $env:USERPROFILE
-          $output = "Yamen" | & .\build-windows\Release\shaii.exe .\pyinit\test.shay
-          if ($LASTEXITCODE -ne 0) { throw "shaii failed while running PyInit test" }
+          $output = "Yamen" | & .\build-windows\Release\ishai.exe .\pyinit\test.shay
+          if ($LASTEXITCODE -ne 0) { throw "ishai failed while running PyInit test" }
           $actual = ($output -join "`n").TrimEnd()
           $expected = @("PyInit: bundled CPython 3.13.7 x64", "Before Shay", "42", "Name: Hello Yamen", "Back in Shay", "43") -join "`n"
           if ($actual -ne $expected) { throw "Unexpected PyInit output: `n$actual" }
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: Compile and run PyInit from a native gshai executable
+      - name: Compile and run PyInit from a native shlang executable
         shell: pwsh
         run: |
           $env:CXX = "cl"
@@ -65,11 +65,11 @@ jobs:
           '@
           $nativeSource | Set-Content -Encoding ascii build-windows\pyinit-native.shay
           $env:HOME = $env:USERPROFILE
-          & .\build-windows\Release\gshai.exe -o .\build-windows\pyinit-native.exe .\build-windows\pyinit-native.shay
-          if ($LASTEXITCODE -ne 0) { throw "gshai failed to compile the PyInit program" }
+          & .\build-windows\Release\shlang.exe -o .\build-windows\pyinit-native.exe .\build-windows\pyinit-native.shay
+          if ($LASTEXITCODE -ne 0) { throw "shlang failed to compile the PyInit program" }
           Remove-Item "$env:USERPROFILE\.shay\entries\pyinit.shpak" -Force
           $nativeOutput = "Yamen" | & .\build-windows\pyinit-native.exe
-          if ($LASTEXITCODE -ne 0) { throw "native gshai executable failed while running PyInit" }
+          if ($LASTEXITCODE -ne 0) { throw "native shlang executable failed while running PyInit" }
           $nativeActual = ($nativeOutput -join "`n").TrimEnd()
           $nativeExpected = @("42", "Name: Hello Yamen", "Back in Shay", "43") -join "`n"
           if ($nativeActual -ne $nativeExpected) { throw "Unexpected native PyInit output: `n$nativeActual" }
@@ -80,7 +80,7 @@ jobs:
         shell: pwsh
         run: |
           $env:CXX = "cl"
-          & .\build-windows\Release\gshai.exe -o build-windows\windows-demo examples\windows-demo.shui
+          & .\build-windows\Release\shlang.exe -o build-windows\windows-demo examples\windows-demo.shui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build build-windows\windows-demo.csproj --nologo --verbosity quiet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
