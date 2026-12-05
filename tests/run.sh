@@ -45,6 +45,12 @@ EOF
 [ -f "$TMP/shared-order-consumer.sho.shaydeps" ] || fail "consumer dependency metadata"
 "$SHLANG" -o "$TMP/shared-order-correct" "$TMP/shared-order-provider.sho" "$TMP/shared-order-consumer.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link correctly ordered .sho objects"; }
 if "$SHLANG" -o "$TMP/shared-order-reversed" "$TMP/shared-order-consumer.sho" "$TMP/shared-order-provider.sho" >"$TMP/out" 2>"$TMP/err"; then
+ echo "provider metadata:" >&2
+ cat "$TMP/shared-order-provider.sho.shaydeps" >&2
+ echo "consumer metadata:" >&2
+ cat "$TMP/shared-order-consumer.sho.shaydeps" >&2
+ echo "linker stderr:" >&2
+ cat "$TMP/err" >&2
  fail "linker accepted .sho objects with a read-before-provider dependency"
 fi
 grep -q ".sho order error" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing .sho order diagnostic"; }
