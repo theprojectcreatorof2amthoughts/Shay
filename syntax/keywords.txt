@@ -27,3 +27,4 @@ $entrysyn
 $regint
 $regdec
 forlp
+timeo
