@@ -1,12 +1,12 @@
 # Shay toolchain
-# gshai = compiler; shaii = interpreter.
+# shlang = compiler; ishai = interpreter.
 
 CXX ?= c++
 CC ?= cc
 INSTALL ?= install
 BUILD_DIR ?= build
-INTERPRETER := $(BUILD_DIR)/shaii
-COMPILER := $(BUILD_DIR)/gshai
+INTERPRETER := $(BUILD_DIR)/ishai
+COMPILER := $(BUILD_DIR)/shlang
 ENTRY_PACKER := $(BUILD_DIR)/shentrypak
 PROGRAM ?= examples/hello.shay
 SHAY_CHECK_ROOT ?= .
@@ -31,8 +31,8 @@ endif
 FRONTEND_SOURCES := src/lexer.cpp src/parser.cpp src/shui_language.cpp
 FRONTEND_OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(FRONTEND_SOURCES))
 RUNTIME_OBJECT := $(BUILD_DIR)/runtime.o
-INTERPRETER_OBJECT := $(BUILD_DIR)/shaii.o
-COMPILER_OBJECT := $(BUILD_DIR)/gshai.o
+INTERPRETER_OBJECT := $(BUILD_DIR)/ishai.o
+COMPILER_OBJECT := $(BUILD_DIR)/shlang.o
 DEPFILES := $(FRONTEND_OBJECTS:.o=.d) $(RUNTIME_OBJECT:.o=.d) $(INTERPRETER_OBJECT:.o=.d) $(COMPILER_OBJECT:.o=.d)
 
 .PHONY: all build entry-home pre-build-check test check run compile executable clean install uninstall insent debug release help
@@ -88,8 +88,8 @@ executable: $(COMPILER)
 
 install: build
 	$(INSTALL) -d "$(DESTDIR)$(BINDIR)"
-	$(INSTALL) -m 0755 "$(COMPILER)" "$(DESTDIR)$(BINDIR)/gshai"
-	$(INSTALL) -m 0755 "$(INTERPRETER)" "$(DESTDIR)$(BINDIR)/shaii"
+	$(INSTALL) -m 0755 "$(COMPILER)" "$(DESTDIR)$(BINDIR)/shlang"
+	$(INSTALL) -m 0755 "$(INTERPRETER)" "$(DESTDIR)$(BINDIR)/ishai"
 	$(INSTALL) -m 0755 "$(ENTRY_PACKER)" "$(DESTDIR)$(BINDIR)/shentrypak"
 	$(INSTALL) -d "$(DESTDIR)$(SHAREDIR)/siil" "$(DESTDIR)$(SHAREDIR)/include"
 	$(INSTALL) -m 0644 srchfile/siil/*.shaii "$(DESTDIR)$(SHAREDIR)/siil/"
@@ -113,7 +113,7 @@ insent:
 %:
 	@:
 uninstall:
-	rm -f "$(DESTDIR)$(BINDIR)/gshai" "$(DESTDIR)$(BINDIR)/shaii" "$(DESTDIR)$(BINDIR)/shentrypak"
+	rm -f "$(DESTDIR)$(BINDIR)/shlang" "$(DESTDIR)$(BINDIR)/ishai" "$(DESTDIR)$(BINDIR)/shentrypak"
 	@for lib in srchfile/siil/*.shaii; do rm -f "$(DESTDIR)$(SHAREDIR)/siil/${lib##*/}"; done
 	rm -f "$(DESTDIR)$(SHAREDIR)/siil/README.md" "$(DESTDIR)$(SHAREDIR)/include/pyinit_runtime.hpp"
 	-rmdir "$(DESTDIR)$(SHAREDIR)/siil" "$(DESTDIR)$(SHAREDIR)/include" "$(DESTDIR)$(SHAREDIR)"
@@ -129,12 +129,12 @@ clean:
 help:
 	@printf '%s\n' \
 	  'Shay toolchain' \
-	  '  make                 Build gshai, shaii, and shentrypak' \
+	  '  make                 Build shlang, ishai, and shentrypak' \
 	  '  shentrypak source.shay -o entry.shpak  # compile an entry package' \
 	  '  make test            Run compiler/interpreter regression tests' \
 	  '  make check PROGRAM=examples/hello.shay' \
 	  '  make run PROGRAM=examples/hello.shay' \
 	  '  make compile PROGRAM=examples/hello.shay  # emits .sho' \
 	  '  make executable PROGRAM=examples/hello.shay  # emits executable' \
-	  '  make install         Install gshai, shaii, and shentrypak' \
+	  '  make install         Install shlang, ishai, and shentrypak' \
 	  '  make clean           Remove build outputs'
