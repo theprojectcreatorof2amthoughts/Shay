@@ -11,7 +11,7 @@ Names contain lowercase English letters only. Missing extensions remain optional
 
 ## Binary extension packages
 
-Both `gshai` and `shaii` discover `.shpak` packages recursively under `srchfile/siil/entryinit/` and `~/.shay/entries/`. Repository-local entries take precedence over user-installed entries with the same name.
+Both `shlang` and `ishai` discover `.shpak` packages recursively under `srchfile/siil/entryinit/` and `~/.shay/entries/`. Repository-local entries take precedence over user-installed entries with the same name.
 
 A `.shpak` is a binary package, not a text file with a header. It begins with the `SHPAK` magic and a format version, followed by bytecode records. Alias records map a new lowercase keyword to an existing Shay grammar keyword. Definition records store a named syntax definition and its pattern lines. The source payload contains the entry source plus the contents of every directly imported `.shaii` library. `$shaiiport` lines are resolved at package-build time and removed from the packaged entry source; library source is embedded into the package, so runtime use does not require the original `.shaii` files.
 
@@ -55,7 +55,7 @@ Compile declarations with the dedicated entry compiler:
 shentrypak bininit-source.shay -o bininit.shpak
 ```
 
-`shentrypak` validates entry declarations and ordinary Shay syntax, resolves and validates imported `.shaii` libraries, then embeds those libraries before writing the package. Errors include the source filename, line, column, source line, and caret. A package is not emitted when validation fails. `gshai` no longer compiles entry packages; use it only for ordinary Shay applications.
+`shentrypak` validates entry declarations and ordinary Shay syntax, resolves and validates imported `.shaii` libraries, then embeds those libraries before writing the package. Errors include the source filename, line, column, source line, and caret. A package is not emitted when validation fails. `shlang` no longer compiles entry packages; use it only for ordinary Shay applications.
 
 Each definition is stored as a separate binary record, and the loader registers it under the active entry name. Pattern lines are preserved as authored as the body of the function-style syntax definition. Declaring and packaging the function signature does not, by itself, add a new lexer token, parser production, or runtime operation; those execution semantics still need their corresponding compiler/interpreter implementation.
 
@@ -79,11 +79,11 @@ The standard `.shaii` libraries remain under `srchfile/siil/` for ordinary build
 
 ## Dedicated package compiler
 
-`shentrypak` is built alongside `gshai` and `shaii`, and is installed with them. Its output is a binary `.shpak` file. It accepts one or more `.shay` entry-source files:
+`shentrypak` is built alongside `shlang` and `ishai`, and is installed with them. Its output is a binary `.shpak` file. It accepts one or more `.shay` entry-source files:
 
 ```sh
 shentrypak -o output.shpak first.shay second.shay
 shentrypak --help
 ```
 
-`gshai -et` has been retired; use `shentrypak` for all entry-package compilation.
+`shlang -et` has been retired; use `shentrypak` for all entry-package compilation.

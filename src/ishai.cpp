@@ -959,19 +959,19 @@ auto set=ctx.sets.find(name);
 }
 }
 int main(int argc,char**argv){
- if(argc==2&&std::string(argv[1])=="--version"){std::cout<<"shaii 0.3.0 (Shay interpreter)\n";return 0;}
+ if(argc==2&&std::string(argv[1])=="--version"){std::cout<<"ishai 0.3.0 (Shay interpreter)\n";return 0;}
  bool check=false;fs::path source;
  for(int i=1;i<argc;++i){const std::string arg=argv[i];
   if(arg=="--check")check=true;
-  else if(arg=="--help"||arg=="-h"){std::cout<<"Usage: shaii [--check] program.shay|program.shaz|program.shui|library.shaii|entry.shpak\n       shaii --version\n";return 0;}
-  else if(!arg.empty()&&arg[0]=='-'){std::cerr<<"shaii: unknown option: "<<arg<<"\n";return 2;}
-  else if(source.empty())source=arg;else{std::cerr<<"shaii: only one entry file is accepted\n";return 2;}
+  else if(arg=="--help"||arg=="-h"){std::cout<<"Usage: ishai [--check] program.shay|program.shaz|program.shui|library.shaii|entry.shpak\n       ishai --version\n";return 0;}
+  else if(!arg.empty()&&arg[0]=='-'){std::cerr<<"ishai: unknown option: "<<arg<<"\n";return 2;}
+  else if(source.empty())source=arg;else{std::cerr<<"ishai: only one entry file is accepted\n";return 2;}
  }
- if(source.empty()){std::cerr<<"shaii: no input file (try --help)\n";return 2;}
+ if(source.empty()){std::cerr<<"ishai: no input file (try --help)\n";return 2;}
  Context context;context.check_only=check;execute_file(source,context);
  if(context.exit_requested)return 1;
- for(const auto&failure:context.failures)if(!context.handled_failures.count(failure.first)){std::cerr<<"shaii: function '"<<failure.first<<"' failed: "<<failure.second<<'\n';return 1;}
+ for(const auto&failure:context.failures)if(!context.handled_failures.count(failure.first)){std::cerr<<"ishai: function '"<<failure.first<<"' failed: "<<failure.second<<'\n';return 1;}
  if(!context.diagnostics.empty()){for(const auto&d:context.diagnostics)std::cerr<<d.file.string()<<':'<<d.line<<": error: "<<d.message<<'\n';return 1;}
- if(check)std::cout<<"shaii: "<<source.string()<<": no errors\n";
+ if(check)std::cout<<"ishai: "<<source.string()<<": no errors\n";
  return 0;
 }

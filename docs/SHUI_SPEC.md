@@ -174,7 +174,7 @@ $uiFinish
 
 The referenced `.mozf` file is resolved relative to the `.shuil` adapter. The SHUI frontend checks that the file exists and that the adapter uses the matching `mozTrans` / `mozfsport` / `doMouz` declarations. The Mouz compiler remains responsible for parsing and compiling `.mozf` into `.mozc`; Shay does not parse Mouz source itself.
 
-**Implementation boundary:** this commit adds the Windows/Mouz adapter grammar and source validation. It deliberately does not emit the old C# renderer for a `mozTrans` adapter. Native Mouz window generation and loading the resulting `.mozc` into a running Windows app are not implemented yet, so `gshai -o` reports that boundary rather than silently substituting C#.
+**Implementation boundary:** this commit adds the Windows/Mouz adapter grammar and source validation. It deliberately does not emit the old C# renderer for a `mozTrans` adapter. Native Mouz window generation and loading the resulting `.mozc` into a running Windows app are not implemented yet, so `shlang -o` reports that boundary rather than silently substituting C#.
 
 The previous `csharpTrans` adapter remains available only as a legacy compatibility path while existing Windows projects migrate. New Windows UI projects should use `mozTrans`.
 
@@ -183,15 +183,15 @@ The previous `csharpTrans` adapter remains available only as a legacy compatibil
 Pass `.shui` directly to the existing Shay tools; there is no separate UI executable:
 
 ```sh
-./build/shaii --check examples/browser-demo.shui
-./build/shaii examples/browser-demo.shui
-./build/gshai -o build/browser-demo examples/browser-demo.shui
+./build/ishai --check examples/browser-demo.shui
+./build/ishai examples/browser-demo.shui
+./build/shlang -o build/browser-demo examples/browser-demo.shui
 
-./build/shaii --check examples/windows-demo.shui
-./build/gshai -o build/windows-demo examples/windows-demo.shui
+./build/ishai --check examples/windows-demo.shui
+./build/shlang -o build/windows-demo examples/windows-demo.shui
 ```
 
-Both tools accept `.shui` directly. The shared frontend validates the UI envelope and referenced `.shuil` adapter, strips only the platform declaration layer, and sends embedded Shay statements through the same parser/runtime or native compiler path used by `.shay` files. `gshai -o` emits browser HTML or a Windows Forms C# source/project and compiles a loopback HTTP event/state bridge into the executable. For Browser, start the compiled executable, then open the generated HTML. For Windows, run `dotnet build <app>.csproj` and launch the generated `*-ui.exe`; it starts the compiled Shay executable beside it. The bridge binds only to `127.0.0.1:18765` and requires the per-build token embedded in the generated UI.
+Both tools accept `.shui` directly. The shared frontend validates the UI envelope and referenced `.shuil` adapter, strips only the platform declaration layer, and sends embedded Shay statements through the same parser/runtime or native compiler path used by `.shay` files. `shlang -o` emits browser HTML or a Windows Forms C# source/project and compiles a loopback HTTP event/state bridge into the executable. For Browser, start the compiled executable, then open the generated HTML. For Windows, run `dotnet build <app>.csproj` and launch the generated `*-ui.exe`; it starts the compiled Shay executable beside it. The bridge binds only to `127.0.0.1:18765` and requires the per-build token embedded in the generated UI.
 
 ## Translation pipeline
 
@@ -206,7 +206,7 @@ The `.shui` source owns app structure and Shay behavior. Its `$useentry` directi
 
 ## Implementation status and compatibility
 
-The old `$app "Name" { ... }` UI format and standalone `shui` frontend have been removed. There is no `shui` executable or independent `shui validate/build` pipeline. `.shui` is accepted directly by `gshai` and `shaii`; `.shuil` adapters are validated while loading the UI source.
+The old `$app "Name" { ... }` UI format and standalone `shui` frontend have been removed. There is no `shui` executable or independent `shui validate/build` pipeline. `.shui` is accepted directly by `shlang` and `ishai`; `.shuil` adapters are validated while loading the UI source.
 
 Implemented:
 1. The shared Shay toolchain accepts `.shui` as an input extension.

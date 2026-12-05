@@ -1132,11 +1132,11 @@ int main(int argc,char**argv){
   else positional.push_back(arg);
  }
  if(!positional.empty()&&positional[0]=="-et"){
-  std::cerr<<"gshai: -et has been replaced by shentrypak; use 'shentrypak source.shay -o output.shpak'\n";return 2;
+  std::cerr<<"shlang: -et has been replaced by shentrypak; use 'shentrypak source.shay -o output.shpak'\n";return 2;
  }
- if(positional.size()==1&&positional[0]=="--version"){std::cout<<"gshai 0.4.0 (Shay compiler)\n";return 0;}
+ if(positional.size()==1&&positional[0]=="--version"){std::cout<<"shlang 0.4.0 (Shay compiler)\n";return 0;}
  if(positional.size()==1&&(positional[0]=="--help"||positional[0]=="-h")){
-  std::cout<<"Usage:\n  gshai [Shay flags] -ob [output.sho] source.shay|source.shaz|source.shui [more sources ...]\n  gshai [Shay flags] -o  [output]     source.shay|source.shaz [more sources ...]\n  gshai [Shay flags] -o  [output]     program.sho [more.sho ...]   Link existing objects\n  gshai --version\n\n"
+  std::cout<<"Usage:\n  shlang [Shay flags] -ob [output.sho] source.shay|source.shaz|source.shui [more sources ...]\n  shlang [Shay flags] -o  [output]     source.shay|source.shaz [more sources ...]\n  shlang [Shay flags] -o  [output]     program.sho [more.sho ...]   Link existing objects\n  shlang --version\n\n"
 
            <<"-ob compiles one or more source files into a .sho object; -o compiles source files or links .sho objects in order.\n"
            <<"Shay compiler flags (may appear anywhere):\n"
@@ -1148,29 +1148,29 @@ int main(int argc,char**argv){
            <<"  --shayo3      Enable aggressive optimization (-O3)\n";
   return 0;
  }
- if(positional.size()<2){std::cerr<<"gshai: expected -ob or -o and an input file (try --help)\n";return 2;}
- const std::string mode=positional[0];if(mode!="-ob"&&mode!="-o"){std::cerr<<"gshai: unknown output mode: "<<mode<<'\n';return 2;}
+ if(positional.size()<2){std::cerr<<"shlang: expected -ob or -o and an input file (try --help)\n";return 2;}
+ const std::string mode=positional[0];if(mode!="-ob"&&mode!="-o"){std::cerr<<"shlang: unknown output mode: "<<mode<<'\n';return 2;}
  const bool object_mode=mode=="-ob";
  fs::path output;std::vector<fs::path> inputs;
  if(positional.size()==2)inputs.emplace_back(positional[1]);
  else{output=positional[1];for(std::size_t i=2;i<positional.size();++i)inputs.emplace_back(positional[i]);}
- if(inputs.empty()){std::cerr<<"gshai: no input files provided\n";return 2;}
+ if(inputs.empty()){std::cerr<<"shlang: no input files provided\n";return 2;}
  const bool link_mode=inputs.front().extension()==".sho";
  if(link_mode){
-  if(object_mode){std::cerr<<"gshai: -ob requires a .shay or .shaz source file; use -o to link .sho files\n";return 2;}
-  for(const auto&input:inputs)if(input.extension()!=".sho"){std::cerr<<"gshai: cannot mix .sho objects with source files in one link\n";return 2;}
+  if(object_mode){std::cerr<<"shlang: -ob requires a .shay or .shaz source file; use -o to link .sho files\n";return 2;}
+  for(const auto&input:inputs)if(input.extension()!=".sho"){std::cerr<<"shlang: cannot mix .sho objects with source files in one link\n";return 2;}
   if(output.empty()){
-   if(inputs.size()!=1){std::cerr<<"gshai: multiple .sho inputs require an explicit output path\n";return 2;}
+   if(inputs.size()!=1){std::cerr<<"shlang: multiple .sho inputs require an explicit output path\n";return 2;}
    output=inputs.front().parent_path()/inputs.front().stem();
   }
   std::unordered_set<std::string> symbols;
-  for(const auto&input:inputs)if(!symbols.insert(object_entry_symbol(input)).second){std::cerr<<"gshai: object files have colliding entry names (same filename stem)\n";return 2;}
+  for(const auto&input:inputs)if(!symbols.insert(object_entry_symbol(input)).second){std::cerr<<"shlang: object files have colliding entry names (same filename stem)\n";return 2;}
  }else{
-  if(output.empty()&&inputs.size()!=1){std::cerr<<"gshai: multiple source files require an explicit output path\n";return 2;}
+  if(output.empty()&&inputs.size()!=1){std::cerr<<"shlang: multiple source files require an explicit output path\n";return 2;}
   for(const auto&input:inputs)
-   if(input.extension()!=".shay"&&input.extension()!=".shaz"&&input.extension()!=".shui"){std::cerr<<"gshai: source inputs must be .shay or .shaz files\n";return 2;}
+   if(input.extension()!=".shay"&&input.extension()!=".shaz"&&input.extension()!=".shui"){std::cerr<<"shlang: source inputs must be .shay or .shaz files\n";return 2;}
   if(output.empty()){output=inputs.front().parent_path()/inputs.front().stem();if(object_mode)output+=".sho";}
-  else if(object_mode&&output.extension()!=".sho"){std::cerr<<"gshai: -ob output must use the .sho extension\n";return 2;}
+  else if(object_mode&&output.extension()!=".sho"){std::cerr<<"shlang: -ob output must use the .sho extension\n";return 2;}
  }
 #ifdef _WIN32
  if(!object_mode&&output.extension().empty())output += ".exe";
@@ -1178,7 +1178,7 @@ int main(int argc,char**argv){
  if(link_mode){
   const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();
   const fs::path wrapper=fs::temp_directory_path()/("shay-link-"+std::to_string(stamp)+".cpp");
-  {std::ofstream out(wrapper,std::ios::binary);if(!out){std::cerr<<"gshai: cannot write temporary linker entry point\n";return 1;}
+  {std::ofstream out(wrapper,std::ios::binary);if(!out){std::cerr<<"shlang: cannot write temporary linker entry point\n";return 1;}
    out<<"#include <string>\n#include <vector>\n#include <utility>\n#include <unordered_map>\n#include <unordered_set>\n";
    for(const auto&input:inputs)out<<"extern \"C\" int "<<object_entry_symbol(input)<<"();\n";
    out<<"int main(){\n";
@@ -1204,8 +1204,8 @@ int main(int argc,char**argv){
   status=std::system(command.c_str());
 #endif
   std::error_code ignored;fs::remove(wrapper,ignored);
-  if(status!=0){fs::remove(output,ignored);std::cerr<<"gshai: native linker failed\n";return 1;}
-  std::cout<<"gshai: linked executable "<<output.string()<<" from "<<inputs.size()<<" .sho object(s)\n";return 0;
+  if(status!=0){fs::remove(output,ignored);std::cerr<<"shlang: native linker failed\n";return 1;}
+  std::cout<<"shlang: linked executable "<<output.string()<<" from "<<inputs.size()<<" .sho object(s)\n";return 0;
  }
  BuildContext context;
  for(const auto&input:inputs)load_file(input,context);
@@ -1280,7 +1280,7 @@ int main(int argc,char**argv){
   for(const auto&input:inputs){
    if(input.extension()!=".shui")continue;
    std::ifstream app_file(input,std::ios::binary);
-   if(!app_file){std::cerr<<"gshai: cannot reopen UI source '"<<input.string()<<"' for rendering\n";return 1;}
+   if(!app_file){std::cerr<<"shlang: cannot reopen UI source '"<<input.string()<<"' for rendering\n";return 1;}
    const std::string app_source((std::istreambuf_iterator<char>(app_file)),{});
    has_shui=true;
    if(ui_runtime_token.empty())ui_runtime_token=std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+"-"+std::to_string(app_source.size());
@@ -1335,7 +1335,7 @@ int main(int argc,char**argv){
   }
  }
  const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();const fs::path temp=fs::temp_directory_path()/("shay-build-"+std::to_string(stamp)+".cpp");
- if(!write_translation(context,temp,!object_mode,object_mode?object_entry_symbol(output):"shay_program_entry",has_shui,ui_runtime_token,ui_event_bindings,ui_browser_page,pyinit_runtime_header)){std::cerr<<"gshai: cannot write temporary translation unit\n";return 1;}
+ if(!write_translation(context,temp,!object_mode,object_mode?object_entry_symbol(output):"shay_program_entry",has_shui,ui_runtime_token,ui_event_bindings,ui_browser_page,pyinit_runtime_header)){std::cerr<<"shlang: cannot write temporary translation unit\n";return 1;}
  const char*configured=std::getenv("CXX");const std::string cxx=configured&&*configured?configured:"c++";
  int status=0;
 #ifdef _WIN32
@@ -1366,13 +1366,13 @@ int main(int argc,char**argv){
  status=std::system(command.c_str());
 #endif
  std::error_code ignored;fs::remove(temp,ignored);
- if(status!=0){fs::remove(output,ignored);std::cerr<<"gshai: native compiler/linker failed\n";return 1;}
+ if(status!=0){fs::remove(output,ignored);std::cerr<<"shlang: native compiler/linker failed\n";return 1;}
  for(const auto&artifact:ui_artifacts){
   std::ofstream generated_file(artifact.path,std::ios::binary|std::ios::trunc);
-  if(!generated_file){std::cerr<<"gshai: cannot write generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
+  if(!generated_file){std::cerr<<"shlang: cannot write generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
   generated_file.write(artifact.content.data(),static_cast<std::streamsize>(artifact.content.size()));
-  if(!generated_file){std::cerr<<"gshai: failed while writing generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
-  if(!object_mode)std::cout<<"gshai: generated UI source "<<artifact.path.string()<<'\n';
+  if(!generated_file){std::cerr<<"shlang: failed while writing generated UI file '"<<artifact.path.string()<<"'\n";return 1;}
+  if(!object_mode)std::cout<<"shlang: generated UI source "<<artifact.path.string()<<'\n';
  }
- if(!object_mode)std::cout<<"gshai: wrote executable "<<output.string()<<'\n';return 0;
+ if(!object_mode)std::cout<<"shlang: wrote executable "<<output.string()<<'\n';return 0;
 }
