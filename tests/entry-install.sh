@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-SHAII=${1:-"$ROOT/build/shaii"}
-GSHAI=${2:-"$ROOT/build/gshai"}
+ISHAI=${1:-"$ROOT/build/ishai"}
+SHLANG=${2:-"$ROOT/build/shlang"}
 SHENTRYPACK=${3:-"$ROOT/build/shentrypak"}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
@@ -19,13 +19,13 @@ test -f "$TMP/home/.shay/entries/nested/userinstalled.shpak"
 rm -f "$TMP/home/.shay/entries/nested/main.shaii"
 test ! -e "$TMP/home/.shay/entries/nested/main.shaii"
 printf '%s\n' '$useentry userinstalled' 'sayuser/>"User entry loaded"' > "$TMP/main.shay"
-out=$(HOME="$TMP/home" "$SHAII" "$TMP/main.shay")
+out=$(HOME="$TMP/home" "$ISHAI" "$TMP/main.shay")
 expected=$(printf '%s\n%s' "Packaged entry body executed" "User entry loaded")
 [ "$out" = "$expected" ]
-HOME="$TMP/home" "$GSHAI" -o "$TMP/app" "$TMP/main.shay"
+HOME="$TMP/home" "$SHLANG" -o "$TMP/app" "$TMP/main.shay"
 out=$("$TMP/app")
 [ "$out" = "$expected" ]
-printf '%s\n' 'PASS: insent installs nested .shpak entries and executes packaged Shay source for gshai and shaii'
+printf '%s\n' 'PASS: insent installs nested .shpak entries and executes packaged Shay source for shlang and ishai'
 
 # Optional decorations on $entrysyndef syntax names compile into binary package records.
 cat > "$TMP/pattern-source.shay" <<'EOF'
@@ -52,7 +52,7 @@ cat > "$TMP/pattern-entry-main.shay" <<'EOF'
 $useentry patternentry
 saypattern/>"Pattern entry package loaded"
 EOF
-out=$(HOME="$TMP/home" "$SHAII" "$TMP/pattern-entry-main.shay")
+out=$(HOME="$TMP/home" "$ISHAI" "$TMP/pattern-entry-main.shay")
 [ "$out" = "Pattern entry package loaded" ]
 printf '%s\n' 'PASS: $entrysyndef accepts bare, prefixed, suffixed, and combined zero-argument names'
 
@@ -83,13 +83,13 @@ $useentry baseinit
 $dobase
 dobase
 EOF
-out=$(HOME="$TMP/home" "$SHAII" "$TMP/baseinit-main.shay")
+out=$(HOME="$TMP/home" "$ISHAI" "$TMP/baseinit-main.shay")
 expected=$(printf '%s\n%s' "Base function executed" "Base function executed")
 [ "$out" = "$expected" ]
-HOME="$TMP/home" "$GSHAI" -o "$TMP/baseinit-app" "$TMP/baseinit-main.shay"
+HOME="$TMP/home" "$SHLANG" -o "$TMP/baseinit-app" "$TMP/baseinit-main.shay"
 out=$("$TMP/baseinit-app")
 [ "$out" = "$expected" ]
-printf '%s\n' 'PASS: code-bodied $entrysyndef calls a differently named bundled .shaii function in shaii and gshai'
+printf '%s\n' 'PASS: code-bodied $entrysyndef calls a differently named bundled .shaii function in ishai and shlang'
 # shentrypak validates ordinary Shay syntax instead of blindly packaging bad source.
 printf '%s\n' '$notashay' > "$TMP/invalid-shay.shay"
 if "$SHENTRYPACK" "$TMP/invalid-shay.shay" -o "$TMP/invalid-shay.shpak" 2>"$TMP/invalid-shay-diagnostics"; then
@@ -112,12 +112,12 @@ grep -F "$TMP/broken-entry.shay:1:1: error: syntax definition 'broken' is missin
 test ! -e "$TMP/broken.shpak"
 printf '%s\n' 'PASS: shentrypak reports source diagnostics and rejects invalid packages'
 
-# gshai no longer owns entry package compilation.
-if "$GSHAI" -et "$TMP/old.shpak" "$TMP/source/nested/userinstalled-source.shay" >/dev/null 2>&1; then
-    echo "expected gshai -et to be removed" >&2
+# shlang no longer owns entry package compilation.
+if "$SHLANG" -et "$TMP/old.shpak" "$TMP/source/nested/userinstalled-source.shay" >/dev/null 2>&1; then
+    echo "expected shlang -et to be removed" >&2
     exit 1
 fi
-printf '%s\n' 'PASS: entry package compilation is separated from gshai'
+printf '%s\n' 'PASS: entry package compilation is separated from shlang'
 
 # Resource-bearing SHPAK v2 packages round-trip through the entry loader.
 mkdir -p "$TMP/pyinit-resources/sub"
@@ -143,25 +143,25 @@ $initpy
 print(shared_value + 1)
 $endpy
 EOF
-HOME="$TMP/home" "$SHAII" --check "$TMP/pyinit-check.shay"
+HOME="$TMP/home" "$ISHAI" --check "$TMP/pyinit-check.shay"
 cat > "$TMP/pyinit-missing-entry.shay" <<'EOF'
 $initpy
 print("PyInit must be enabled")
 $endpy
 EOF
-if "$GSHAI" -ob "$TMP/pyinit-invalid.sho" "$TMP/pyinit-missing-entry.shay" 2>"$TMP/pyinit-invalid-diagnostics"; then
-    echo 'expected gshai to reject Python blocks without $useentry pyinit' >&2
+if "$SHLANG" -ob "$TMP/pyinit-invalid.sho" "$TMP/pyinit-missing-entry.shay" 2>"$TMP/pyinit-invalid-diagnostics"; then
+    echo 'expected shlang to reject Python blocks without $useentry pyinit' >&2
     exit 1
 fi
 grep -F "'\$initpy' requires '\$useentry pyinit' before the block" "$TMP/pyinit-invalid-diagnostics" >/dev/null
-HOME="$TMP/home" "$GSHAI" -ob "$TMP/pyinit.sho" "$TMP/pyinit-check.shay"
+HOME="$TMP/home" "$SHLANG" -ob "$TMP/pyinit.sho" "$TMP/pyinit-check.shay"
 test -s "$TMP/pyinit.sho"
 # Linking must not need the original .shpak: its runtime resources live in the .sho.
 rm -f "$TMP/home/.shay/entries/pyinit.shpak"
-"$GSHAI" -o "$TMP/pyinit-app" "$TMP/pyinit.sho"
+"$SHLANG" -o "$TMP/pyinit-app" "$TMP/pyinit.sho"
 if [ -f "$TMP/pyinit-app.exe" ]; then
     test -s "$TMP/pyinit-app.exe"
 else
     test -s "$TMP/pyinit-app"
 fi
-printf '%s\n' 'PASS: gshai compiles persistent Python blocks and links their embedded PyInit resources into a native executable'
+printf '%s\n' 'PASS: shlang compiles persistent Python blocks and links their embedded PyInit resources into a native executable'
