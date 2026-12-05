@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 namespace shay {
-enum class StatementKind { UseEntry, EntrySyntaxMetadata, ImportLibrary, ImportTask, Declare, InputVariable, OutputText, OutputTextExit, MarkFailure, OutputValue, ListAppend, ListSet, ListRemove, MapSet, MapRemove, SetAdd, SetRemove, SetContains, ThrowError, TryCatch, FileRead, FileWrite, FileAppend, FileExists, FileDelete, DirectoryCreate, DirectoryExists, ProcessRun, RegistryExec, RegistryCheck, PythonBlock, ReturnValue, DeclareFunction, DeclareClass, DeclareMethod, DoFunction, ExecuteClass, OutputCall, If, ForLoop, LogFileExtension, LogFileName, LogText, Osec, Invalid };
+enum class StatementKind { UseEntry, EntrySyntaxMetadata, ImportLibrary, ImportTask, Declare, InputVariable, OutputText, OutputTextExit, MarkFailure, OutputValue, ListAppend, ListSet, ListRemove, MapSet, MapRemove, SetAdd, SetRemove, SetContains, ThrowError, TryCatch, FileRead, FileWrite, FileAppend, FileExists, FileDelete, DirectoryCreate, DirectoryExists, ProcessRun, RegistryExec, RegistryCheck, PythonBlock, ReturnValue, DeclareFunction, DeclareClass, DeclareMethod, DoFunction, ExecuteClass, OutputCall, If, ForLoop, LogFileExtension, LogFileName, LogText, Timeo, Invalid };
 struct Statement {
     StatementKind kind = StatementKind::Invalid;
     std::size_t line = 1;
