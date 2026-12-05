@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
 set -eu
-SHAII="${1:-./build/shaii}"
-GSHAI="${2:-./build/gshai}"
+ISHAI="${1:-./build/ishai}"
+SHLANG="${2:-./build/shlang}"
 SHENTRYPACK="${3:-./build/shentrypak}"
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-case "$SHAII" in /*) ;; *) SHAII="$ROOT/$SHAII";; esac
-case "$GSHAI" in /*) ;; *) GSHAI="$ROOT/$GSHAI";; esac
+case "$ISHAI" in /*) ;; *) ISHAI="$ROOT/$ISHAI";; esac
+case "$SHLANG" in /*) ;; *) SHLANG="$ROOT/$SHLANG";; esac
 case "$SHENTRYPACK" in /*) ;; *) SHENTRYPACK="$ROOT/$SHENTRYPACK";; esac
 TMP=$(mktemp -d)
 ui_pid=""
@@ -14,10 +14,10 @@ trap cleanup EXIT HUP INT TERM
 pass() { printf 'PASS: %s\n' "$1"; }
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 
-"$SHAII" --version | grep -q 'shaii' || fail "interpreter version"
-pass "shaii interpreter version"
-"$GSHAI" --version | grep -q 'gshai' || fail "compiler version"
-pass "gshai compiler version"
+"$ISHAI" --version | grep -q 'ishai' || fail "interpreter version"
+pass "ishai interpreter version"
+"$SHLANG" --version | grep -q 'shlang' || fail "compiler version"
+pass "shlang compiler version"
 
 cat > "$TMP/string-interpolation.shay" <<'EOF'
 brew name = "Yamen"
@@ -27,9 +27,9 @@ instxt/>"Count: +_count_+; again: +_name_+."
 instxt/>"Literal plus: + and literal underscore: _"
 EOF
 expected=$(printf 'Hello, Yamen!\nCount: 3; again: Yamen.\nLiteral plus: + and literal underscore: _')
-out=$("$SHAII" "$TMP/string-interpolation.shay") || fail "interpreter string interpolation"
+out=$("$ISHAI" "$TMP/string-interpolation.shay") || fail "interpreter string interpolation"
 [ "$out" = "$expected" ] || fail "interpreter string interpolation output"
-"$GSHAI" -o "$TMP/string-interpolation-app" "$TMP/string-interpolation.shay" || fail "compile string interpolation"
+"$SHLANG" -o "$TMP/string-interpolation-app" "$TMP/string-interpolation.shay" || fail "compile string interpolation"
 out=$("$TMP/string-interpolation-app") || fail "run compiled string interpolation"
 [ "$out" = "$expected" ] || fail "compiled string interpolation output"
 pass "string interpolation expands repeated string and numeric variables in interpreter and native output"
@@ -42,9 +42,9 @@ insval/>missing
 instxt/>"Value: +_missing_+; literal: +_literal_+"
 EOF
 expected=$(printf 'undef\nValue: undef; literal: undef')
-out=$("$SHAII" "$TMP/undef-value.shay") || fail "interpreter undef value"
+out=$("$ISHAI" "$TMP/undef-value.shay") || fail "interpreter undef value"
 [ "$out" = "$expected" ] || fail "interpreter undef value output"
-"$GSHAI" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile undef value"
+"$SHLANG" -o "$TMP/undef-value-app" "$TMP/undef-value.shay" || fail "compile undef value"
 out=$("$TMP/undef-value-app") || fail "run compiled undef value"
 [ "$out" = "$expected" ] || fail "compiled undef value output"
 pass "undef is a distinct value in interpreter and compiled programs"
@@ -62,8 +62,8 @@ $useentry lininit
 $useentry optionalmissing
 instxt/>"Composable entries work"
 EOF
-"$SHAII" --check "$TMP/useentry-valid.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "multiple lowercase useentry directives in .shay"; }
-out=$("$SHAII" "$TMP/useentry-valid.shay") || fail "run .shay with useentry directives"
+"$ISHAI" --check "$TMP/useentry-valid.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "multiple lowercase useentry directives in .shay"; }
+out=$("$ISHAI" "$TMP/useentry-valid.shay") || fail "run .shay with useentry directives"
 [ "$out" = "Composable entries work" ] || fail "useentry directives changed program execution"
 pass "multiple lowercase and missing optional useentry directives work in .shay"
 
@@ -71,7 +71,7 @@ cat > "$TMP/useentry-invalid.shay" <<'EOF'
 $useentry Reginit
 instxt/>"must not run"
 EOF
-if "$SHAII" --check "$TMP/useentry-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "uppercase useentry name was accepted"; fi
+if "$ISHAI" --check "$TMP/useentry-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "uppercase useentry name was accepted"; fi
 grep -q "unknown or invalid useentry 'Reginit'" "$TMP/err" || { cat "$TMP/err" >&2; fail "uppercase useentry diagnostic"; }
 pass "useentry rejects uppercase and unregistered names"
 
@@ -87,12 +87,12 @@ cat > "$TMP/entry-use.shay" <<'EOF'
 $useentry extensionhello
 sayhello/>"Loaded from a binary .shpak package"
 EOF
-out=$("$SHAII" "$TMP/entry-use.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter loads binary .shpak entry"; }
+out=$("$ISHAI" "$TMP/entry-use.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter loads binary .shpak entry"; }
 [ "$out" = "Loaded from a binary .shpak package" ] || fail "interpreter .shpak syntax alias"
-"$GSHAI" -o "$TMP/entry-use-app" "$TMP/entry-use.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler loads .shpak entry"; }
+"$SHLANG" -o "$TMP/entry-use-app" "$TMP/entry-use.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler loads .shpak entry"; }
 out=$("$TMP/entry-use-app") || fail "run compiled .shpak entry"
 [ "$out" = "Loaded from a binary .shpak package" ] || fail "compiled .shpak syntax alias"
-pass "gshai and shaii discover and load optional .shpak entry packages"
+pass "shlang and ishai discover and load optional .shpak entry packages"
 
 # rayinit registers entry-defined syntax in ordinary .shay source.
 mkdir -p "$TMP/srchfile/siil/entryinit"
@@ -113,9 +113,9 @@ $raydeclr rayui()
 finish
 dofunc rayui
 EOF
-out=$("$SHAII" "$TMP/ray-ui-main.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter loads raydeclr through rayinit"; }
+out=$("$ISHAI" "$TMP/ray-ui-main.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter loads raydeclr through rayinit"; }
 [ "$out" = "Ray UI callback executed" ] || fail "interpreter raydeclr callback"
-"$GSHAI" -o "$TMP/ray-ui-app" "$TMP/ray-ui-main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler loads raydeclr through rayinit"; }
+"$SHLANG" -o "$TMP/ray-ui-app" "$TMP/ray-ui-main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler loads raydeclr through rayinit"; }
 out=$("$TMP/ray-ui-app") || fail "run compiled raydeclr callback"
 [ "$out" = "Ray UI callback executed" ] || fail "compiled raydeclr callback"
 cat > "$TMP/ray-ui-without-entry.shay" <<'EOF'
@@ -123,9 +123,9 @@ $raydeclr rayui()
     instxt/>"must not run"
 finish
 EOF
-if "$SHAII" --check "$TMP/ray-ui-without-entry.shay" >"$TMP/out" 2>"$TMP/err"; then fail "raydeclr worked without rayinit"; fi
+if "$ISHAI" --check "$TMP/ray-ui-without-entry.shay" >"$TMP/out" 2>"$TMP/err"; then fail "raydeclr worked without rayinit"; fi
 grep -q "enabled entry syntax" "$TMP/err" || fail "raydeclr missing-entry-syntax diagnostic"
-pass "rayinit registers entry-defined function syntax in both gshai and shaii"
+pass "rayinit registers entry-defined function syntax in both shlang and ishai"
 
 cat > "$TMP/control-alias-source.shay" <<'EOF'
 $entrysyn whenit ifit
@@ -139,9 +139,9 @@ whenit 1 == 1
     instxt/>"Control-flow aliases work"
 doneit
 EOF
-out=$("$SHAII" "$TMP/control-alias.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter control keyword aliases"; }
+out=$("$ISHAI" "$TMP/control-alias.shay") || { cat "$TMP/out" "$TMP/err" >&2; fail "interpreter control keyword aliases"; }
 [ "$out" = "Control-flow aliases work" ] || fail "interpreter control alias output"
-"$GSHAI" -o "$TMP/control-alias-app" "$TMP/control-alias.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler control keyword aliases"; }
+"$SHLANG" -o "$TMP/control-alias-app" "$TMP/control-alias.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compiler control keyword aliases"; }
 out=$("$TMP/control-alias-app") || fail "run compiled control alias"
 [ "$out" = "Control-flow aliases work" ] || fail "compiled control alias output"
 pass "binary extensions can alias block-opening and block-closing grammar keywords"
@@ -150,7 +150,7 @@ cat > "$TMP/unused-variable.shay" <<'EOF'
 brew unused_result = "unused"
 instxt/>"Compiler still succeeds"
 EOF
-"$GSHAI" --shaywall --shaywextra -o "$TMP/unused-variable-app" "$TMP/unused-variable.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "unused-variable warning stopped compilation"; }
+"$SHLANG" --shaywall --shaywextra -o "$TMP/unused-variable-app" "$TMP/unused-variable.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "unused-variable warning stopped compilation"; }
 grep -q ": warning: variable 'unused_result' is never used" "$TMP/err" || fail "Shay unused-variable warning"
 grep -q 'brew unused_result = "unused"' "$TMP/err" || fail "unused-variable source line"
 grep -q '~~~~~~~~~~~~^' "$TMP/err" || fail "unused-variable caret underline"
@@ -159,9 +159,9 @@ out=$("$TMP/unused-variable-app") || fail "run program with Shay warning"
 printf '%s\n' "$out" | grep -q 'Compiler still succeeds' || fail "warning changed generated program behavior"
 pass "Shay reports unused variables with source carets without leaking native C++ warnings"
 
-"$SHAII" --check "$ROOT/examples/hello.shay" >/dev/null || fail "hello check"
+"$ISHAI" --check "$ROOT/examples/hello.shay" >/dev/null || fail "hello check"
 pass "interpreter syntax check"
-out=$("$SHAII" "$ROOT/examples/hello.shay")
+out=$("$ISHAI" "$ROOT/examples/hello.shay")
 printf '%s\n' "$out" | grep -q 'Hello, world from Shay!' || fail "interpreter text output"
 printf '%s\n' "$out" | grep -q 'Shay' || fail "interpreter variable output"
 pass "interpreter execution"
@@ -173,15 +173,15 @@ brew third = "Third"
 insval/>first, second, third
 EOF
 expected=$(printf 'First\nSecond\nThird')
-out=$("$SHAII" "$TMP/multi-output.shay") || fail "interpreter multiple-variable output"
+out=$("$ISHAI" "$TMP/multi-output.shay") || fail "interpreter multiple-variable output"
 [ "$out" = "$expected" ] || fail "interpreter multiple-variable output order"
 pass "insval/> outputs multiple variables in order in the interpreter"
 
-CXX="${CXX:-c++}" "$GSHAI" --shaywall --shaywextra -o "$TMP/multi-output-app" "$TMP/multi-output.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile multiple-variable output"; }
+CXX="${CXX:-c++}" "$SHLANG" --shaywall --shaywextra -o "$TMP/multi-output-app" "$TMP/multi-output.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile multiple-variable output"; }
 if grep -q "variable 'first' is never used\|variable 'second' is never used\|variable 'third' is never used" "$TMP/err"; then fail "multiple-variable output was not counted as variable use"; fi
 out=$("$TMP/multi-output-app") || fail "run compiled multiple-variable output"
 [ "$out" = "$expected" ] || fail "compiled multiple-variable output order"
-pass "gshai compiles multiple-variable output and tracks all variables as used"
+pass "shlang compiles multiple-variable output and tracks all variables as used"
 
 cat > "$TMP/multi-output-function.shaii" <<'EOF'
 $declr output_pair()
@@ -195,9 +195,9 @@ brew second = "Function second"
 dofunc output_pair
 EOF
 expected=$(printf 'Function first\nFunction second')
-out=$("$SHAII" "$TMP/multi-output-function.shay") || fail "interpreter multiple-variable output inside function"
+out=$("$ISHAI" "$TMP/multi-output-function.shay") || fail "interpreter multiple-variable output inside function"
 [ "$out" = "$expected" ] || fail "interpreter multiple-variable function output"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/multi-output-function-app" "$TMP/multi-output-function.shay" || fail "compile multiple-variable function output"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/multi-output-function-app" "$TMP/multi-output-function.shay" || fail "compile multiple-variable function output"
 out=$("$TMP/multi-output-function-app") || fail "run compiled multiple-variable function output"
 [ "$out" = "$expected" ] || fail "compiled multiple-variable function output"
 pass "insval/> supports multiple variables inside function bodies"
@@ -216,9 +216,9 @@ brew v10 = "10"
 insval/>v1, v2, v3, v4, v5, v6, v7, v8, v9, v10
 EOF
 expected=$(printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n10')
-out=$("$SHAII" "$TMP/multi-output-ten.shay") || fail "interpreter ten-variable output"
+out=$("$ISHAI" "$TMP/multi-output-ten.shay") || fail "interpreter ten-variable output"
 [ "$out" = "$expected" ] || fail "interpreter ten-variable output"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/multi-output-ten-app" "$TMP/multi-output-ten.shay" || fail "compile ten-variable output"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/multi-output-ten-app" "$TMP/multi-output-ten.shay" || fail "compile ten-variable output"
 out=$("$TMP/multi-output-ten-app") || fail "run compiled ten-variable output"
 [ "$out" = "$expected" ] || fail "compiled ten-variable output"
 pass "insval/> accepts and outputs the maximum of 10 variables"
@@ -237,9 +237,9 @@ brew v10 = "10"
 brew v11 = "11"
 insval/>v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11
 EOF
-if "$SHAII" --check "$TMP/multi-output-eleven.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted eleven-variable output"; fi
+if "$ISHAI" --check "$TMP/multi-output-eleven.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted eleven-variable output"; fi
 grep -q "insval/> supports a maximum of 10 variables" "$TMP/err" || fail "eleven-variable parser diagnostic"
-if "$GSHAI" -o "$TMP/multi-output-eleven-app" "$TMP/multi-output-eleven.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted eleven-variable output"; fi
+if "$SHLANG" -o "$TMP/multi-output-eleven-app" "$TMP/multi-output-eleven.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted eleven-variable output"; fi
 grep -q "insval/> supports a maximum of 10 variables" "$TMP/err" || fail "compiler eleven-variable parser diagnostic"
 pass "insval/> rejects more than 10 variables with a clear diagnostic"
 
@@ -250,7 +250,7 @@ for legacy in "instxt-\"old syntax\"" "instxtexit-\"old syntax\"" "insval-name" 
         instxt-*|instxtexit-*) printf '%s\n' "$legacy" >"$TMP/legacy-statement.shay" ;;
         *) printf '%s\n' "brew name = \"value\"" "$legacy" >"$TMP/legacy-statement.shay" ;;
     esac
-    if "$SHAII" --check "$TMP/legacy-statement.shay" >"$TMP/out" 2>"$TMP/err"; then
+    if "$ISHAI" --check "$TMP/legacy-statement.shay" >"$TMP/out" 2>"$TMP/err"; then
         fail "legacy statement syntax was accepted: $legacy"
     fi
 done
@@ -262,18 +262,18 @@ inpvarforw/>name
 instxt/>"Hello,"
 insval/>name
 EOF
-out=$(printf 'Yamen Awartani\n' | "$SHAII" "$TMP/input-created.shay") || fail "interpreter input declaration"
+out=$(printf 'Yamen Awartani\n' | "$ISHAI" "$TMP/input-created.shay") || fail "interpreter input declaration"
 printf '%s\n' "$out" | grep -q 'Yamen Awartani' || fail "interpreter input preserves spaces"
 pass "inpvarforw creates a variable and reads a full input line"
-"$SHAII" --check "$TMP/input-created.shay" >/dev/null || fail "inpvarforw check-only mode"
-pass "shaii --check does not wait for input"
+"$ISHAI" --check "$TMP/input-created.shay" >/dev/null || fail "inpvarforw check-only mode"
+pass "ishai --check does not wait for input"
 
 cat > "$TMP/input-existing.shay" <<'EOF'
 brew name = "old value"
 inpvarforw/>name
 insval/>name
 EOF
-out=$(printf 'new value with spaces\n' | "$SHAII" "$TMP/input-existing.shay") || fail "interpreter input reassignment"
+out=$(printf 'new value with spaces\n' | "$ISHAI" "$TMP/input-existing.shay") || fail "interpreter input reassignment"
 printf '%s\n' "$out" | grep -q 'new value with spaces' || fail "interpreter input overwrites an existing variable"
 pass "inpvarforw overwrites an existing variable"
 
@@ -282,37 +282,37 @@ inpvarforw/>name
 inpvarforw/>name
 insval/>name
 EOF
-out=$(printf 'first value\nsecond value\n' | "$SHAII" "$TMP/input-repeat.shay") || fail "repeat inpvarforw"
+out=$(printf 'first value\nsecond value\n' | "$ISHAI" "$TMP/input-repeat.shay") || fail "repeat inpvarforw"
 printf '%s\n' "$out" | grep -q 'second value' || fail "repeat inpvarforw updates the variable"
 pass "repeated inpvarforw statements reuse and update the same variable"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-created-app" "$TMP/input-created.shay" || fail "compile program with inpvarforw"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/input-created-app" "$TMP/input-created.shay" || fail "compile program with inpvarforw"
 out=$(printf 'compiled input with spaces\n' | "$TMP/input-created-app") || fail "run compiled input program"
 printf '%s\n' "$out" | grep -q 'compiled input with spaces' || fail "compiled input preserves spaces"
-pass "gshai compiles inpvarforw into standard-input reading"
+pass "shlang compiles inpvarforw into standard-input reading"
 
 cat > "$TMP/input-prompt.shay" <<'EOF'
 inpvarforw/>opt "uname: unercognized serial, continue?: "
 insval/>opt
 EOF
 expected=$(printf 'uname: unercognized serial, continue?: yes')
-out=$(printf 'yes\n' | "$SHAII" "$TMP/input-prompt.shay") || fail "interpreter input prompt"
+out=$(printf 'yes\n' | "$ISHAI" "$TMP/input-prompt.shay") || fail "interpreter input prompt"
 [ "$out" = "$expected" ] || fail "interpreter prints input prompt before reading"
-"$GSHAI" -o "$TMP/input-prompt-app" "$TMP/input-prompt.shay" || fail "compile input prompt"
+"$SHLANG" -o "$TMP/input-prompt-app" "$TMP/input-prompt.shay" || fail "compile input prompt"
 out=$(printf 'yes\n' | "$TMP/input-prompt-app") || fail "run compiled input prompt"
 [ "$out" = "$expected" ] || fail "compiled input prompt output"
 pass "inpvarforw prints its optional prompt in interpreter and compiled programs"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-existing-app" "$TMP/input-existing.shay" || fail "compile existing-variable input program"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/input-existing-app" "$TMP/input-existing.shay" || fail "compile existing-variable input program"
 out=$(printf 'updated compiler value\n' | "$TMP/input-existing-app") || fail "run existing-variable input program"
 printf '%s\n' "$out" | grep -q 'updated compiler value' || fail "compiled input overwrites an existing variable"
-pass "gshai supports inpvarforw on existing variables"
+pass "shlang supports inpvarforw on existing variables"
 
 cat > "$TMP/input-then-brew.shay" <<'EOF'
 inpvarforw/>name
 brew name = "duplicate"
 EOF
-if CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-then-brew" "$TMP/input-then-brew.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew redeclared an inpvarforw variable"; fi
+if CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/input-then-brew" "$TMP/input-then-brew.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew redeclared an inpvarforw variable"; fi
 grep -q "variable 'name' is already declared" "$TMP/err" || fail "inpvarforw declaration tracking"
 pass "inpvarforw registers newly created variables for duplicate-declaration checks"
 
@@ -335,7 +335,7 @@ $declr useme(x, y)
     exec
 finish
 EOF
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-global-function-app" "$TMP/input-global-function.shay" || fail "compile imported function using later inpvarforw global"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/input-global-function-app" "$TMP/input-global-function.shay" || fail "compile imported function using later inpvarforw global"
 out=$(printf '31\n' | "$TMP/input-global-function-app") || fail "run imported function using later inpvarforw global"
 printf '%s\n' "$out" | grep -q 'Result:' || fail "later inpvarforw global was not visible inside imported function"
 printf '%s\n' "$out" | grep -q '32' || fail "imported function returned the wrong result"
@@ -359,9 +359,9 @@ elseit
 exec
 EOF
 expected="Serial Number: Serial accepted"
-out=$(printf '112233445\n' | "$SHAII" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
+out=$(printf '112233445\n' | "$ISHAI" "$TMP/class-method-input.shay") || fail "interpreter class-method input visibility"
 [ "$out" = "$expected" ] || fail "interpreter class-method input visibility output"
-"$GSHAI" -o "$TMP/class-method-input-app" "$TMP/class-method-input.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile class-method input visibility"; }
+"$SHLANG" -o "$TMP/class-method-input-app" "$TMP/class-method-input.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile class-method input visibility"; }
 out=$(printf '112233445\n' | "$TMP/class-method-input-app") || fail "run compiled class-method input visibility"
 [ "$out" = "$expected" ] || fail "compiled class-method input visibility output"
 pass "class method input variables remain accessible to caller ifit conditions after doclass"
@@ -373,7 +373,7 @@ instxt/>"Escaped quote: \"Shay\""
 insval/>greeting
 insval/>debt
 EOF
-out=$("$SHAII" "$TMP/lexer-parser.shay")
+out=$("$ISHAI" "$TMP/lexer-parser.shay")
 printf '%s\n' "$out" | grep -q 'Escaped quote: "Shay"' || fail "escaped quote output"
 printf '%s\n' "$out" | grep -q 'Line 1' || fail "escaped newline output"
 printf '%s\n' "$out" | grep -q -- '-42' || fail "negative number literal"
@@ -383,23 +383,23 @@ cat > "$TMP/bad-syntax.shay" <<'EOF'
 brew value =
 instxt/>"unfinished
 EOF
-if "$SHAII" --check "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "malformed syntax"; fi
+if "$ISHAI" --check "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "malformed syntax"; fi
 grep -q 'expected a string, number, or boolean literal' "$TMP/err" || fail "parser diagnostic"
 grep -q 'unterminated string literal' "$TMP/err" || fail "lexer diagnostic"
 pass "lexer and parser diagnostics"
-if "$GSHAI" -o "$TMP/bad-syntax-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax"; fi
+if "$SHLANG" -o "$TMP/bad-syntax-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax"; fi
 grep -q "bad-syntax.shay:1:13: error:" "$TMP/err" || fail "compiler parser error column"
 grep -q "bad-syntax.shay:2:9: error: unterminated string literal" "$TMP/err" || fail "compiler lexer error column"
-pass "gshai preserves exact parser and lexer error columns"
+pass "shlang preserves exact parser and lexer error columns"
 # Force colors for deterministic assertions, even when CI captures stderr.
-if CLICOLOR_FORCE=1 "$GSHAI" -o "$TMP/bad-syntax-colored-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax with forced colors"; fi
+if CLICOLOR_FORCE=1 "$SHLANG" -o "$TMP/bad-syntax-colored-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax with forced colors"; fi
 esc=$(printf '\033')
 grep -q "${esc}\\[1;36m" "$TMP/err" || fail "diagnostic source location color"
 grep -q "${esc}\\[1;31merror${esc}\\[0m" "$TMP/err" || fail "diagnostic error color"
 grep -q "${esc}\\[1;31m\\^" "$TMP/err" || fail "diagnostic error caret color"
-if NO_COLOR=1 CLICOLOR_FORCE=1 "$GSHAI" -o "$TMP/bad-syntax-no-color-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax with NO_COLOR"; fi
+if NO_COLOR=1 CLICOLOR_FORCE=1 "$SHLANG" -o "$TMP/bad-syntax-no-color-app" "$TMP/bad-syntax.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted malformed syntax with NO_COLOR"; fi
 if grep -q "$esc" "$TMP/err"; then fail "NO_COLOR did not disable diagnostic colors"; fi
-pass "gshai colors errors and source locations and honors NO_COLOR"
+pass "shlang colors errors and source locations and honors NO_COLOR"
 
 cat > "$TMP/task.shaz" <<'EOF'
 instxt/>"Zeccurs task ran"
@@ -410,7 +410,7 @@ EOF
 cat > "$TMP/main.shay" <<'EOF'
 $shaiiport [lib.shaii]
 EOF
-out=$("$SHAII" "$TMP/main.shay")
+out=$("$ISHAI" "$TMP/main.shay")
 printf '%s\n' "$out" | grep -q 'Zeccurs task ran' || fail "library to Zeccurs import"
 pass "Shaii imports Zeccurs"
 
@@ -421,12 +421,12 @@ insval/>math_pi
 instxt/>"separator:"
 insval/>text_space
 EOF
-out=$("$SHAII" "$TMP/siil-main.shay")
+out=$("$ISHAI" "$TMP/siil-main.shay")
 printf '%s\n' "$out" | grep -q '3.14159' || fail "siil math library lookup"
 printf '%s\n' "$out" | grep -q 'separator:' || fail "siil text library lookup"
 pass "interpreter resolves standard libraries from siil/"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/siil-compiled" "$TMP/siil-main.shay" || fail "compiler standard-library import"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/siil-compiled" "$TMP/siil-main.shay" || fail "compiler standard-library import"
 out=$("$TMP/siil-compiled")
 printf '%s\n' "$out" | grep -q '3.14159' || fail "compiled siil constant output"
 pass "compiler resolves standard libraries from siil/"
@@ -438,10 +438,10 @@ EOF
 cat > "$TMP/external-main.shay" <<'EOF'
 $shaiiport "external/custom.shaii"
 EOF
-out=$("$SHAII" "$TMP/external-main.shay") || fail "quoted external library import"
+out=$("$ISHAI" "$TMP/external-main.shay") || fail "quoted external library import"
 printf '%s\n' "$out" | grep -q 'External library loaded' || fail "interpreter external library output"
 pass "quoted shaiiport imports external files from disk"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/external-app" "$TMP/external-main.shay" || fail "compiler quoted external library import"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/external-app" "$TMP/external-main.shay" || fail "compiler quoted external library import"
 out=$("$TMP/external-app") || fail "run compiled external library program"
 printf '%s\n' "$out" | grep -q 'External library loaded' || fail "compiler external library output"
 pass "compiler resolves quoted external library imports"
@@ -449,16 +449,16 @@ pass "compiler resolves quoted external library imports"
 cat > "$TMP/bad.shaz" <<'EOF'
 brew forbidden = "seven"
 EOF
-if "$SHAII" --check "$TMP/bad.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "Zeccurs variable restriction"; fi
+if "$ISHAI" --check "$TMP/bad.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "Zeccurs variable restriction"; fi
 grep -q 'variable-free' "$TMP/err" || fail "Zeccurs diagnostic"
 pass "Zeccurs rejects variable declarations"
 
 cat > "$TMP/input-task.shaz" <<'EOF'
 inpvarforw/>task_value
 EOF
-if "$SHAII" --check "$TMP/input-task.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "Zeccurs input declaration restriction"; fi
+if "$ISHAI" --check "$TMP/input-task.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "Zeccurs input declaration restriction"; fi
 grep -q "variable-free; 'inpvarforw' is not allowed" "$TMP/err" || fail "Zeccurs input declaration diagnostic"
-if CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/input-task" "$TMP/input-task.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted Zeccurs input declaration"; fi
+if CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/input-task" "$TMP/input-task.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted Zeccurs input declaration"; fi
 grep -q "variable-free; 'inpvarforw' is not allowed" "$TMP/err" || fail "compiler Zeccurs input diagnostic"
 pass "Zeccurs rejects inpvarforw declarations"
 
@@ -468,20 +468,20 @@ EOF
 cat > "$TMP/b.shaz" <<'EOF'
 $shazport [a.shaz]
 EOF
-if "$SHAII" --check "$TMP/a.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "circular import"; fi
+if "$ISHAI" --check "$TMP/a.shaz" >"$TMP/out" 2>"$TMP/err"; then fail "circular import"; fi
 grep -q 'circular import' "$TMP/err" || fail "circular import diagnostic"
 pass "circular imports diagnosed"
 
 cat > "$TMP/no-library.shaii" <<'EOF'
 $shaiiport [other.shaii]
 EOF
-if "$SHAII" --check "$TMP/no-library.shaii" >"$TMP/out" 2>"$TMP/err"; then fail "nested Shaii import"; fi
+if "$ISHAI" --check "$TMP/no-library.shaii" >"$TMP/out" 2>"$TMP/err"; then fail "nested Shaii import"; fi
 grep -q 'cannot import other .shaii' "$TMP/err" || fail "Shaii import restriction diagnostic"
 pass "Shaii-to-Shaii imports rejected"
 
 cp "$ROOT/examples/hello.shay" "$TMP/compiled.shay"
-compile_output=$(CXX="${CXX:-c++}" "$GSHAI" -ob "$TMP/compiled.shay") || fail "object compilation"
-[ -z "$compile_output" ] || fail "gshai -ob should not print a success message"
+compile_output=$(CXX="${CXX:-c++}" "$SHLANG" -ob "$TMP/compiled.shay") || fail "object compilation"
+[ -z "$compile_output" ] || fail "shlang -ob should not print a success message"
 test -s "$TMP/compiled.sho" || fail "missing .sho output"
 nm -g "$TMP/compiled.sho" | grep -q 'shay_program_entry' || fail ".sho missing Shay entry symbol"
 cat > "$TMP/harness.cpp" <<'EOF'
@@ -491,28 +491,28 @@ EOF
 "${CXX:-c++}" -std=c++20 "$TMP/harness.cpp" "$TMP/compiled.sho" -o "$TMP/object-app"
 out=$("$TMP/object-app")
 printf '%s\n' "$out" | grep -q 'Hello, world from Shay!' || fail "object output"
-pass "gshai emits linkable .sho objects"
+pass "shlang emits linkable .sho objects"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/standalone" "$TMP/compiled.shay" || fail "executable compilation"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/standalone" "$TMP/compiled.shay" || fail "executable compilation"
 test -x "$TMP/standalone" || fail "missing executable"
 out=$("$TMP/standalone")
 printf '%s\n' "$out" | grep -q 'Hello, world from Shay!' || fail "executable text output"
 printf '%s\n' "$out" | grep -q 'Shay' || fail "executable variable output"
-pass "gshai -o creates and runs a standalone executable"
+pass "shlang -o creates and runs a standalone executable"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/compiled.shay" || fail "default executable output"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/compiled.shay" || fail "default executable output"
 test -x "$TMP/compiled" || fail "default executable path"
-pass "gshai -o derives executable filename"
+pass "shlang -o derives executable filename"
 
-CXX="${CXX:-c++}" "$GSHAI" --shaywall --shaywextra --shayo2 -o "$TMP/native-flags-app" "$TMP/compiled.shay" || fail "Shay-native warning and optimization flags"
+CXX="${CXX:-c++}" "$SHLANG" --shaywall --shaywextra --shayo2 -o "$TMP/native-flags-app" "$TMP/compiled.shay" || fail "Shay-native warning and optimization flags"
 test -x "$TMP/native-flags-app" || fail "native flags did not produce executable"
 out=$("$TMP/native-flags-app")
 printf '%s\n' "$out" | grep -q 'Hello, world from Shay!' || fail "native flags executable output"
-pass "gshai accepts --shaywall, --shaywextra, and --shayo2"
+pass "shlang accepts --shaywall, --shaywextra, and --shayo2"
 
-CXX="${CXX:-c++}" "$GSHAI" --shayo0 -o "$TMP/no-opt-app" "$TMP/compiled.shay" || fail "Shay -O0 flag"
+CXX="${CXX:-c++}" "$SHLANG" --shayo0 -o "$TMP/no-opt-app" "$TMP/compiled.shay" || fail "Shay -O0 flag"
 test -x "$TMP/no-opt-app" || fail "Shay -O0 output"
-pass "gshai supports Shay optimization levels"
+pass "shlang supports Shay optimization levels"
 
 
 cat > "$TMP/functions.shaii" <<'EOF'
@@ -529,12 +529,12 @@ $shaiiport [functions.shaii]
 insval/>add(10, 20)
 insval/>square(6)
 EOF
-"$SHAII" --check "$TMP/function-main.shay" >/dev/null || fail "function syntax check"
-out=$("$SHAII" "$TMP/function-main.shay")
+"$ISHAI" --check "$TMP/function-main.shay" >/dev/null || fail "function syntax check"
+out=$("$ISHAI" "$TMP/function-main.shay")
 printf '%s\n' "$out" | grep -q '30' || fail "interpreter function addition"
 printf '%s\n' "$out" | grep -q '36' || fail "interpreter function multiplication"
 pass "interpreter declares, imports, and calls functions"
-CXX=c++ "$GSHAI" -o "$TMP/function-app" "$TMP/function-main.shay" || fail "compile function program"
+CXX=c++ "$SHLANG" -o "$TMP/function-app" "$TMP/function-main.shay" || fail "compile function program"
 out=$("$TMP/function-app")
 printf '%s\n' "$out" | grep -q '30' || fail "compiled function addition"
 printf '%s\n' "$out" | grep -q '36' || fail "compiled function multiplication"
@@ -558,9 +558,9 @@ dofunc quiet_function
 $doclass !quiet_class
 EOF
 expected=$(printf 'Function isemp works\nMethod isemp works')
-out=$("$SHAII" "$TMP/isemp-main.shay") || fail "interpreter isemp functions and methods"
+out=$("$ISHAI" "$TMP/isemp-main.shay") || fail "interpreter isemp functions and methods"
 [ "$out" = "$expected" ] || fail "interpreter isemp output"
-"$GSHAI" -o "$TMP/isemp-app" "$TMP/isemp-main.shay" || fail "compile isemp functions and methods"
+"$SHLANG" -o "$TMP/isemp-app" "$TMP/isemp-main.shay" || fail "compile isemp functions and methods"
 out=$("$TMP/isemp-app") || fail "run compiled isemp functions and methods"
 [ "$out" = "$expected" ] || fail "compiled isemp output"
 pass "isemp explicitly declares no-return functions and methods in interpreter and compiler"
@@ -573,9 +573,9 @@ EOF
 cat > "$TMP/isemp-invalid-main.shay" <<'EOF'
 $shaiiport [isemp-invalid.shaii]
 EOF
-if "$SHAII" --check "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a return value from an isemp function"; fi
+if "$ISHAI" --check "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a return value from an isemp function"; fi
 grep -q "declared isemp but contains 'forw'" "$TMP/err" || fail "interpreter isemp return-value diagnostic"
-if "$GSHAI" -o "$TMP/isemp-invalid-app" "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a return value from an isemp function"; fi
+if "$SHLANG" -o "$TMP/isemp-invalid-app" "$TMP/isemp-invalid-main.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a return value from an isemp function"; fi
 grep -q "declared isemp but contains 'forw'" "$TMP/err" || fail "compiler isemp return-value diagnostic"
 pass "isemp functions reject explicit return values"
 
@@ -583,7 +583,7 @@ cat > "$TMP/missing-finish.shay" <<'EOF'
 $declr broken(x)
     forw x + 1
 EOF
-if "$SHAII" --check "$TMP/missing-finish.shay" >"$TMP/out" 2>"$TMP/err"; then fail "function missing finish"; fi
+if "$ISHAI" --check "$TMP/missing-finish.shay" >"$TMP/out" 2>"$TMP/err"; then fail "function missing finish"; fi
 grep -q "expected 'finish' to close the function" "$TMP/err" || fail "missing finish diagnostic"
 pass "function closing keyword is required"
 
@@ -600,12 +600,12 @@ ifit x == 20
     instxt/>"Equality works"
 exec
 EOF
-out=$("$SHAII" "$TMP/conditionals.shay") || fail "interpreter ifit execution"
+out=$("$ISHAI" "$TMP/conditionals.shay") || fail "interpreter ifit execution"
 printf '%s\n' "$out" | grep -q 'X is greater than Y' || fail "interpreter ifit true branch"
 printf '%s\n' "$out" | grep -q 'Equality works' || fail "interpreter ifit equality"
 if printf '%s\n' "$out" | grep -Eq 'must not appear|Wrong else branch|Wrong nested else branch'; then fail "interpreter ifit false branch"; fi
 pass "interpreter evaluates ifit comparisons and exec blocks"
-CXX=c++ "$GSHAI" -o "$TMP/conditional-app" "$TMP/conditionals.shay" || fail "compile ifit program"
+CXX=c++ "$SHLANG" -o "$TMP/conditional-app" "$TMP/conditionals.shay" || fail "compile ifit program"
 out=$("$TMP/conditional-app") || fail "run compiled ifit program"
 printf '%s\n' "$out" | grep -q 'X is greater than Y' || fail "compiled ifit true branch"
 printf '%s\n' "$out" | grep -q 'Equality works' || fail "compiled ifit equality"
@@ -624,11 +624,11 @@ ifit answer == "n"
     instxt/>"Wrong answer branch"
 exec
 EOF
-out=$(printf '9384531\n' | "$SHAII" "$TMP/quoted-string-conditions.shay") || fail "interpreter quoted string conditions"
+out=$(printf '9384531\n' | "$ISHAI" "$TMP/quoted-string-conditions.shay") || fail "interpreter quoted string conditions"
 printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "interpreter quoted string equality"
 if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "interpreter quoted string false branch"; fi
 pass "interpreter compares string variables with quoted ifit values"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/quoted-string-conditions-app" "$TMP/quoted-string-conditions.shay" || fail "compile quoted string conditions"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/quoted-string-conditions-app" "$TMP/quoted-string-conditions.shay" || fail "compile quoted string conditions"
 out=$(printf '9384531\n' | "$TMP/quoted-string-conditions-app") || fail "run compiled quoted string conditions"
 printf '%s\n' "$out" | grep -q 'Confirmation and serial accepted' || fail "compiled quoted string equality"
 if printf '%s\n' "$out" | grep -q 'Rejected'; then fail "compiled quoted string false branch"; fi
@@ -656,11 +656,11 @@ cat > "$TMP/function-input.shay" <<'EOF'
 $shaiiport "function-input.shaii"
 $doclass !machine
 EOF
-out=$(printf 'yes\n9384531\n' | "$SHAII" "$TMP/function-input.shay") || fail "interpreter input inside class method"
+out=$(printf 'yes\n9384531\n' | "$ISHAI" "$TMP/function-input.shay") || fail "interpreter input inside class method"
 printf '%s\n' "$out" | grep -q 'Confirmation accepted' || fail "interpreter string orit inside method"
 printf '%s\n' "$out" | grep -q 'Serial accepted' || fail "interpreter method-local input string comparison"
 pass "interpreter supports inpvarforw and string orit inside class methods"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/function-input-app" "$TMP/function-input.shay" || fail "compile input inside class method"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/function-input-app" "$TMP/function-input.shay" || fail "compile input inside class method"
 out=$(printf 'yes\n9384531\n' | "$TMP/function-input-app") || fail "run compiled input inside class method"
 printf '%s\n' "$out" | grep -q 'Confirmation accepted' || fail "compiled string orit inside method"
 printf '%s\n' "$out" | grep -q 'Serial accepted' || fail "compiled method-local input string comparison"
@@ -672,14 +672,14 @@ ifit "y" == answer
     instxt/>"invalid"
 exec
 EOF
-if "$SHAII" --check "$TMP/quoted-string-left-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "quoted string on ifit left side"; fi
+if "$ISHAI" --check "$TMP/quoted-string-left-invalid.shay" >"$TMP/out" 2>"$TMP/err"; then fail "quoted string on ifit left side"; fi
 grep -q "quoted string values must appear on the right side" "$TMP/err" || fail "quoted string left-side diagnostic"
 pass "ifit rejects quoted string values on the left side"
 cat > "$TMP/missing-exec.shay" <<'EOF'
 ifit 2 > 1
     instxt/>"missing terminator"
 EOF
-if "$SHAII" --check "$TMP/missing-exec.shay" >"$TMP/out" 2>"$TMP/err"; then fail "ifit missing exec"; fi
+if "$ISHAI" --check "$TMP/missing-exec.shay" >"$TMP/out" 2>"$TMP/err"; then fail "ifit missing exec"; fi
 grep -q "expected 'exec' to close the ifit block" "$TMP/err" || fail "missing exec diagnostic"
 pass "ifit requires exec terminator"
 
@@ -692,7 +692,7 @@ ifit missing_condition > 0
 exec
 insval/>missing_function(unknown_argument)
 EOF
-if "$GSHAI" -o "$TMP/must-not-exist" "$TMP/preflight-errors.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler preflight accepted invalid source"; fi
+if "$SHLANG" -o "$TMP/must-not-exist" "$TMP/preflight-errors.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler preflight accepted invalid source"; fi
 grep -q "variable 'first' is already declared" "$TMP/err" || fail "duplicate variable preflight diagnostic"
 grep -q "unknown variable 'missing_value'" "$TMP/err" || fail "unknown top-level variable preflight diagnostic"
 grep -q "ifit condition references unknown variable 'missing_condition'" "$TMP/err" || fail "ifit condition preflight diagnostic"
@@ -700,30 +700,30 @@ grep -q "unknown variable 'missing_inside_block' inside ifit block" "$TMP/err" |
 grep -q "unknown function 'missing_function'" "$TMP/err" || fail "unknown function preflight diagnostic"
 grep -q "function argument references unknown variable 'unknown_argument'" "$TMP/err" || fail "function argument preflight diagnostic"
 test ! -e "$TMP/must-not-exist" || fail "compiler emitted output despite preflight errors"
-pass "gshai preflight reports multiple semantic errors and blocks output"
+pass "shlang preflight reports multiple semantic errors and blocks output"
 
 cat > "$TMP/source-location.shay" <<'EOF'
 $regint first = 10
 insval/>missing_value
 EOF
-if "$GSHAI" -o "$TMP/source-location-app" "$TMP/source-location.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted invalid source-location test"; fi
+if "$SHLANG" -o "$TMP/source-location-app" "$TMP/source-location.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted invalid source-location test"; fi
 grep -q "insval/>missing_value" "$TMP/err" || fail "compiler diagnostic source line"
 grep -q "~~~~~~~~~~~~\^" "$TMP/err" || fail "compiler diagnostic caret underline"
-pass "gshai diagnostics display the source line and pinpoint the offending identifier"
+pass "shlang diagnostics display the source line and pinpoint the offending identifier"
 grep -q "source-location.shay:2:9: error:" "$TMP/err" || fail "compiler diagnostic line and column"
 
 cat > "$TMP/warning-location.shay" <<'EOF'
 brew unused_value = "not used"
 instxt/>"done"
 EOF
-if "$GSHAI" --shaywall -o "$TMP/warning-location-app" "$TMP/warning-location.shay" >"$TMP/out" 2>"$TMP/err"; then :; else fail "compile unused-variable warning location test"; fi
+if "$SHLANG" --shaywall -o "$TMP/warning-location-app" "$TMP/warning-location.shay" >"$TMP/out" 2>"$TMP/err"; then :; else fail "compile unused-variable warning location test"; fi
 grep -q "warning-location.shay:1:6: warning: variable 'unused_value' is never used" "$TMP/err" || fail "warning diagnostic line and column"
 grep -q "brew unused_value" "$TMP/err" || fail "warning diagnostic source statement"
-pass "gshai warnings display line and column and point to the declared variable"
-if CLICOLOR_FORCE=1 "$GSHAI" --shaywall -o "$TMP/warning-colored-app" "$TMP/warning-location.shay" >"$TMP/out" 2>"$TMP/err"; then :; else fail "compile warning color test"; fi
+pass "shlang warnings display line and column and point to the declared variable"
+if CLICOLOR_FORCE=1 "$SHLANG" --shaywall -o "$TMP/warning-colored-app" "$TMP/warning-location.shay" >"$TMP/out" 2>"$TMP/err"; then :; else fail "compile warning color test"; fi
 esc=$(printf '\033')
 grep -q "${esc}\\[1;33mwarning${esc}\\[0m" "$TMP/err" || fail "diagnostic warning color"
-pass "gshai highlights warnings in yellow"
+pass "shlang highlights warnings in yellow"
 
 
 
@@ -741,14 +741,14 @@ instxt/>"function body test:"
 insval/>useme(7, 6)
 insval/>useme(6, 7)
 EOF
-"$SHAII" --check "$TMP/function-body-main.shay" >/dev/null || fail "statement function body syntax check"
-out=$("$SHAII" "$TMP/function-body-main.shay") || fail "interpreter statement function call"
+"$ISHAI" --check "$TMP/function-body-main.shay" >/dev/null || fail "statement function body syntax check"
+out=$("$ISHAI" "$TMP/function-body-main.shay") || fail "interpreter statement function call"
 printf '%s\n' "$out" | grep -q 'the first val is bigger than second val' || fail "interpreter function ifit body"
 if [ "$(printf '%s\n' "$out" | grep -c 'the first val is bigger than second val')" -ne 1 ]; then
     fail "interpreter function condition scope"
 fi
 pass "interpreter executes ifit and instxt inside void functions"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/function-body-app" "$TMP/function-body-main.shay" || fail "compile statement function body"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/function-body-app" "$TMP/function-body-main.shay" || fail "compile statement function body"
 out=$("$TMP/function-body-app") || fail "run compiled statement function body"
 printf '%s\n' "$out" | grep -q 'the first val is bigger than second val' || fail "compiler function ifit body"
 if [ "$(printf '%s\n' "$out" | grep -c 'the first val is bigger than second val')" -ne 1 ]; then
@@ -794,14 +794,14 @@ elseit
     exec
 exec
 EOF
-"$SHAII" --check "$TMP/logical-conditions.shay" >/dev/null || fail "logical condition syntax check"
-out=$("$SHAII" "$TMP/logical-conditions.shay") || fail "interpreter logical conditions"
+"$ISHAI" --check "$TMP/logical-conditions.shay" >/dev/null || fail "logical condition syntax check"
+out=$("$ISHAI" "$TMP/logical-conditions.shay") || fail "interpreter logical conditions"
 for expected in "AND works" "OR works" "NOT works" "Grouped logic works" "Short-circuit OR works" "ELSE works" "Nested else condition works"; do
     printf '%s\n' "$out" | grep -q "$expected" || fail "interpreter $expected"
 done
 if printf '%s\n' "$out" | grep -Eq 'must not appear|Wrong else branch|Wrong nested else branch'; then fail "interpreter logical false branch"; fi
 pass "interpreter supports andit, orit, notit, and grouped conditions"
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/logical-conditions-app" "$TMP/logical-conditions.shay" || fail "compile logical conditions"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/logical-conditions-app" "$TMP/logical-conditions.shay" || fail "compile logical conditions"
 out=$("$TMP/logical-conditions-app") || fail "run compiled logical conditions"
 for expected in "AND works" "OR works" "NOT works" "Grouped logic works"; do
     printf '%s\n' "$out" | grep -q "$expected" || fail "compiler $expected"
@@ -840,7 +840,7 @@ elseit
 exec
 instxt/>"Execution continued"
 EOF
-out=$("$SHAII" "$TMP/error-conditions.shay") || fail "interpreter operation-specific error condition"
+out=$("$ISHAI" "$TMP/error-conditions.shay") || fail "interpreter operation-specific error condition"
 printf '%s\n' "$out" | grep -q 'The useme call failed' || fail "interpreter !# failure branch"
 printf '%s\n' "$out" | grep -q 'Execution continued' || fail "interpreter continues after handled failure"
 printf '%s\n' "$out" | grep -q 'Safe call succeeded' || fail "interpreter operation-specific status"
@@ -848,7 +848,7 @@ printf '%s\n' "$out" | grep -q 'Successful useme call cleared its failure' || fa
 if printf '%s\n' "$out" | grep -q 'The useme call succeeded'; then fail "interpreter !# selected success branch"; fi
 pass "interpreter tracks a specific function call with !#"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/error-conditions-app" "$TMP/error-conditions.shay" || fail "compile operation-specific error condition"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/error-conditions-app" "$TMP/error-conditions.shay" || fail "compile operation-specific error condition"
 out=$("$TMP/error-conditions-app") || fail "compiled operation-specific error condition"
 printf '%s\n' "$out" | grep -q 'The useme call failed' || fail "compiler !# failure branch"
 printf '%s\n' "$out" | grep -q 'Execution continued' || fail "compiler continues after handled failure"
@@ -865,12 +865,12 @@ ifit !#useme
 exec
 instxt/>"This must not appear"
 EOF
-if "$SHAII" "$TMP/error-exit.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter instxtexit exit status"; fi
+if "$ISHAI" "$TMP/error-exit.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter instxtexit exit status"; fi
 grep -q '^Error!$' "$TMP/out" || fail "interpreter instxtexit message"
 if grep -q 'This must not appear' "$TMP/out"; then fail "interpreter continued after instxtexit"; fi
 pass "interpreter instxtexit prints and terminates"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/error-exit-app" "$TMP/error-exit.shay" || fail "compile instxtexit program"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/error-exit-app" "$TMP/error-exit.shay" || fail "compile instxtexit program"
 if "$TMP/error-exit-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiler instxtexit exit status"; fi
 grep -q '^Error!$' "$TMP/out" || fail "compiler instxtexit message"
 if grep -q 'This must not appear' "$TMP/out"; then fail "compiler continued after instxtexit"; fi
@@ -894,13 +894,13 @@ ifit !#useme
 exec
 instxt/>"This must not appear"
 EOF
-if "$SHAII" "$TMP/explicit-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter explicit function failure exit status"; fi
+if "$ISHAI" "$TMP/explicit-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter explicit function failure exit status"; fi
 grep -q '^Error!$' "$TMP/out" || fail "interpreter explicit function failure was not visible to caller"
 grep -q 'Function continued after marking failure' "$TMP/out" || fail "interpreter stopped function execution after marker"
 if grep -q 'This must not appear' "$TMP/out"; then fail "interpreter continued after explicit function failure"; fi
 pass "interpreter propagates an explicit !#function failure to its caller"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/explicit-function-failure-app" "$TMP/explicit-function-failure.shay" || fail "compile explicit function failure"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/explicit-function-failure-app" "$TMP/explicit-function-failure.shay" || fail "compile explicit function failure"
 if "$TMP/explicit-function-failure-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiler explicit function failure exit status"; fi
 grep -q '^Error!$' "$TMP/out" || fail "compiler explicit function failure was not visible to caller"
 grep -q 'Function continued after marking failure' "$TMP/out" || fail "compiler stopped function execution after marker"
@@ -910,9 +910,9 @@ pass "compiler propagates an explicit !#function failure to its caller"
 cat > "$TMP/invalid-function-failure.shay" <<'EOF'
 !#useme
 EOF
-if "$SHAII" --check "$TMP/invalid-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted top-level !# statement"; fi
+if "$ISHAI" --check "$TMP/invalid-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted top-level !# statement"; fi
 grep -q "only valid inside" "$TMP/err" || fail "interpreter top-level !# diagnostic"
-if "$GSHAI" -o "$TMP/invalid-function-failure-app" "$TMP/invalid-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted top-level !# statement"; fi
+if "$SHLANG" -o "$TMP/invalid-function-failure-app" "$TMP/invalid-function-failure.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted top-level !# statement"; fi
 grep -q "only valid inside" "$TMP/err" || fail "compiler top-level !# diagnostic"
 pass "!#function statements are restricted to function bodies"
 
@@ -924,37 +924,37 @@ instxt-\"hi\"
 ------^
 Unexpected Symbol"
 EOF
-(cd "$TMP" && "$SHAII" "$TMP/log-files.shay") || fail "interpreter log output"
+(cd "$TMP" && "$ISHAI" "$TMP/log-files.shay") || fail "interpreter log output"
 printf 'Something went wrong in LN:5\ninstxt-"hi"\n------^\nUnexpected Symbol\n' > "$TMP/expected-log.txt"
 cmp "$TMP/expected-log.txt" "$TMP/diagnostic.txt" || fail "multiline interpreter log content"
 pass "interpreter writes multiline .txt log files"
 
-(cd "$TMP" && "$SHAII" "$TMP/log-files.shay") || fail "interpreter log append"
+(cd "$TMP" && "$ISHAI" "$TMP/log-files.shay") || fail "interpreter log append"
 cat "$TMP/expected-log.txt" "$TMP/expected-log.txt" > "$TMP/expected-appended.txt"
 cmp "$TMP/expected-appended.txt" "$TMP/diagnostic.txt" || fail "interpreter log append behavior"
 pass "logit appends without overwriting existing files"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/log-files-app" "$TMP/log-files.shay" || fail "compile log-file program"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/log-files-app" "$TMP/log-files.shay" || fail "compile log-file program"
 (cd "$TMP" && "$TMP/log-files-app") || fail "compiled log output"
 cat "$TMP/expected-appended.txt" "$TMP/expected-log.txt" > "$TMP/expected-compiled.txt"
 cmp "$TMP/expected-compiled.txt" "$TMP/diagnostic.txt" || fail "compiled multiline log content"
-pass "gshai generates matching multiline log-file output"
+pass "shlang generates matching multiline log-file output"
 
 cat > "$TMP/log-shl.shay" <<'EOF'
 $logindxfl <.shl>
 $logindxnm "debug"
 logit/>"Shay debug entry"
 EOF
-(cd "$TMP" && "$SHAII" "$TMP/log-shl.shay") || fail "interpreter .shl log output"
+(cd "$TMP" && "$ISHAI" "$TMP/log-shl.shay") || fail "interpreter .shl log output"
 grep -q '^Shay debug entry$' "$TMP/debug.shl" || fail ".shl extension selection"
 pass "logindxfl supports alternate extensions such as .shl"
 
 cat > "$TMP/log-missing-both.shay" <<'EOF'
 logit/>"This must fail"
 EOF
-if "$SHAII" "$TMP/log-missing-both.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted logit without configuration"; fi
+if "$ISHAI" "$TMP/log-missing-both.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted logit without configuration"; fi
 grep -q "requires" "$TMP/err" || fail "missing log configuration interpreter diagnostic"
-if "$GSHAI" -o "$TMP/log-missing-both" "$TMP/log-missing-both.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted logit without configuration"; fi
+if "$SHLANG" -o "$TMP/log-missing-both" "$TMP/log-missing-both.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted logit without configuration"; fi
 grep -q "requires" "$TMP/err" || fail "missing log configuration compiler diagnostic"
 pass "logit requires at least one log configuration directive"
 
@@ -962,9 +962,9 @@ cat > "$TMP/log-name-only.shay" <<'EOF'
 $logindxnm "only-name"
 logit/>"Name-only configuration"
 EOF
-(cd "$TMP" && "$SHAII" "$TMP/log-name-only.shay") || fail "interpreter filename-only log configuration"
+(cd "$TMP" && "$ISHAI" "$TMP/log-name-only.shay") || fail "interpreter filename-only log configuration"
 grep -q '^Name-only configuration$' "$TMP/only-name.log" || fail "filename-only default extension"
-"$GSHAI" -o "$TMP/log-name-only-app" "$TMP/log-name-only.shay" || fail "compile filename-only log configuration"
+"$SHLANG" -o "$TMP/log-name-only-app" "$TMP/log-name-only.shay" || fail "compile filename-only log configuration"
 (cd "$TMP" && "$TMP/log-name-only-app") || fail "compiled filename-only log configuration"
 grep -q '^Name-only configuration$' "$TMP/only-name.log" || fail "compiled filename-only log output"
 pass "logindxnm works with the default .log extension"
@@ -973,9 +973,9 @@ cat > "$TMP/log-extension-only.shay" <<'EOF'
 $logindxfl <.txt>
 logit/>"Extension-only configuration"
 EOF
-(cd "$TMP" && "$SHAII" "$TMP/log-extension-only.shay") || fail "interpreter extension-only log configuration"
+(cd "$TMP" && "$ISHAI" "$TMP/log-extension-only.shay") || fail "interpreter extension-only log configuration"
 grep -q '^Extension-only configuration$' "$TMP/shay.txt" || fail "extension-only default filename"
-"$GSHAI" -o "$TMP/log-extension-only-app" "$TMP/log-extension-only.shay" || fail "compile extension-only log configuration"
+"$SHLANG" -o "$TMP/log-extension-only-app" "$TMP/log-extension-only.shay" || fail "compile extension-only log configuration"
 (cd "$TMP" && "$TMP/log-extension-only-app") || fail "compiled extension-only log configuration"
 grep -q '^Extension-only configuration$' "$TMP/shay.txt" || fail "compiled extension-only log output"
 pass "logindxfl works with the default shay filename"
@@ -1002,31 +1002,31 @@ ifit !#useme
     instxt/>"Failure detected"
 exec
 EOF
-out=$("$SHAII" "$TMP/mixed-return.shay") || fail "interpreter mixed function return"
+out=$("$ISHAI" "$TMP/mixed-return.shay") || fail "interpreter mixed function return"
 printf '%s\n' "$out" | grep -q '^Result:$' || fail "interpreter mixed function output"
 printf '%s\n' "$out" | grep -q '^30$' || fail "interpreter mixed function return value"
 printf '%s\n' "$out" | grep -q '^Failure detected$' || fail "interpreter mixed function failure path"
 if printf '%s\n' "$out" | grep -q '^34$'; then fail "interpreter returned value on marked failure"; fi
 pass "interpreter supports output, conditional failure, and explicit returns in one function"
 
-CXX="${CXX:-c++}" "$GSHAI" -o "$TMP/mixed-return-app" "$TMP/mixed-return.shay" || fail "compile mixed function return"
+CXX="${CXX:-c++}" "$SHLANG" -o "$TMP/mixed-return-app" "$TMP/mixed-return.shay" || fail "compile mixed function return"
 out=$("$TMP/mixed-return-app") || fail "run compiled mixed function return"
 
 
 cat > "$TMP/object-link.shay" <<'EOF'
 instxt/>"Linked directly from a .sho object"
 EOF
-"$GSHAI" -ob "$TMP/object-link.sho" "$TMP/object-link.shay" || fail "compile source into linkable .sho"
-"$GSHAI" -o "$TMP/object-link-app" "$TMP/object-link.sho" || fail "link existing .sho into executable"
+"$SHLANG" -ob "$TMP/object-link.sho" "$TMP/object-link.shay" || fail "compile source into linkable .sho"
+"$SHLANG" -o "$TMP/object-link-app" "$TMP/object-link.sho" || fail "link existing .sho into executable"
 out=$("$TMP/object-link-app") || fail "run executable linked from .sho"
 printf '%s\n' "$out" | grep -q '^Linked directly from a .sho object$' || fail "linked .sho executable output"
-pass "gshai links an existing .sho object into a standalone executable"
+pass "shlang links an existing .sho object into a standalone executable"
 
-"$GSHAI" -o "$TMP/object-link.sho" || fail "default output name when linking .sho"
+"$SHLANG" -o "$TMP/object-link.sho" || fail "default output name when linking .sho"
 test -x "$TMP/object-link" || fail "default .sho link output is executable"
 out=$("$TMP/object-link") || fail "run default .sho-linked executable"
 printf '%s\n' "$out" | grep -q '^Linked directly from a .sho object$' || fail "default .sho-linked executable output"
-pass "gshai derives an executable name when linking a .sho without an explicit output"
+pass "shlang derives an executable name when linking a .sho without an explicit output"
 
 
 
@@ -1034,13 +1034,13 @@ pass "gshai derives an executable name when linking a .sho without an explicit o
 cat > "$TMP/object-link-second.shay" <<'EOF'
 instxt/>"Second object contributes code"
 EOF
-"$GSHAI" -ob "$TMP/object-link-second.sho" "$TMP/object-link-second.shay" || fail "compile second source into .sho"
-"$GSHAI" -o "$TMP/multi-object-app" "$TMP/object-link.sho" "$TMP/object-link-second.sho" || fail "link multiple .sho objects"
+"$SHLANG" -ob "$TMP/object-link-second.sho" "$TMP/object-link-second.shay" || fail "compile second source into .sho"
+"$SHLANG" -o "$TMP/multi-object-app" "$TMP/object-link.sho" "$TMP/object-link-second.sho" || fail "link multiple .sho objects"
 out=$("$TMP/multi-object-app") || fail "run executable linked from multiple .sho objects"
 printf '%s\n' "$out" > "$TMP/multi-object-actual.txt"
 printf 'Linked directly from a .sho object\nSecond object contributes code\n' > "$TMP/multi-object-expected.txt"
 cmp "$TMP/multi-object-expected.txt" "$TMP/multi-object-actual.txt" || fail "multi-object execution order and output"
-pass "gshai links multiple .sho objects and executes their code in input order"
+pass "shlang links multiple .sho objects and executes their code in input order"
 
 # Separate .sho translation units share one runtime variable table. The first
 # object obtains input through a class method; the second object reads it.
@@ -1064,9 +1064,9 @@ elseit
     instxt/>"Serial rejected"
 exec
 EOF
-"$GSHAI" -ob "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/main.shay" || fail "compile first shared-state object"
-"$GSHAI" -ob "$TMP/shared-object-state/check.sho" "$TMP/shared-object-state/check.shay" || fail "compile second shared-state object"
-"$GSHAI" -o "$TMP/shared-object-state/app" "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/check.sho" || fail "link shared-state objects"
+"$SHLANG" -ob "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/main.shay" || fail "compile first shared-state object"
+"$SHLANG" -ob "$TMP/shared-object-state/check.sho" "$TMP/shared-object-state/check.shay" || fail "compile second shared-state object"
+"$SHLANG" -o "$TMP/shared-object-state/app" "$TMP/shared-object-state/main.sho" "$TMP/shared-object-state/check.sho" || fail "link shared-state objects"
 out=$(printf '112233445\n' | "$TMP/shared-object-state/app") || fail "run shared-state objects"
 [ "$out" = "Serial Number: Serial accepted" ] || fail "linked .sho objects did not share class-method input variables"
 pass "separately compiled .sho objects share runtime variables in link order"
@@ -1079,19 +1079,19 @@ cat > "$TMP/project-second.shay" <<'EOF'
 insval/>project_message
 instxt/>"Second source executed"
 EOF
-"$GSHAI" -o "$TMP/multi-source-app" "$TMP/project-first.shay" "$TMP/project-second.shay" || fail "compile multiple Shay source files"
+"$SHLANG" -o "$TMP/multi-source-app" "$TMP/project-first.shay" "$TMP/project-second.shay" || fail "compile multiple Shay source files"
 out=$("$TMP/multi-source-app") || fail "run multiple-source executable"
 printf '%s\n' "$out" > "$TMP/multi-source-actual.txt"
 printf 'First source executed\nShared project variable\nSecond source executed\n' > "$TMP/multi-source-expected.txt"
 cmp "$TMP/multi-source-expected.txt" "$TMP/multi-source-actual.txt" || fail "multi-source execution order and shared variables"
-pass "gshai compiles multiple .shay roots into one executable with shared program state"
+pass "shlang compiles multiple .shay roots into one executable with shared program state"
 
-"$GSHAI" -ob "$TMP/multi-source-project.sho" "$TMP/project-first.shay" "$TMP/project-second.shay" || fail "compile multiple Shay sources into one .sho object"
-"$GSHAI" -o "$TMP/multi-source-object-app" "$TMP/multi-source-project.sho" || fail "link multi-source .sho object"
+"$SHLANG" -ob "$TMP/multi-source-project.sho" "$TMP/project-first.shay" "$TMP/project-second.shay" || fail "compile multiple Shay sources into one .sho object"
+"$SHLANG" -o "$TMP/multi-source-object-app" "$TMP/multi-source-project.sho" || fail "link multi-source .sho object"
 out=$("$TMP/multi-source-object-app") || fail "run multi-source .sho executable"
 printf '%s\n' "$out" > "$TMP/multi-source-object-actual.txt"
 cmp "$TMP/multi-source-expected.txt" "$TMP/multi-source-object-actual.txt" || fail "multi-source .sho output"
-pass "gshai emits one linkable .sho object from multiple source files"
+pass "shlang emits one linkable .sho object from multiple source files"
 
 
 cat > "$TMP/log-variable-settings.shay" <<'EOF'
@@ -1103,10 +1103,10 @@ $logindxfl cmd
 $logindxnm nmin
 logit/>"Variable-selected log output"
 EOF
-(cd "$TMP" && printf '.shl\nmy-custom-log\n' | "$SHAII" "$TMP/log-variable-settings.shay") || fail "interpreter variable log settings"
+(cd "$TMP" && printf '.shl\nmy-custom-log\n' | "$ISHAI" "$TMP/log-variable-settings.shay") || fail "interpreter variable log settings"
 test -f "$TMP/my-custom-log.shl" || fail "interpreter variable-selected log path"
 grep -q '^Variable-selected log output$' "$TMP/my-custom-log.shl" || fail "interpreter variable-selected log content"
-"$GSHAI" -o "$TMP/log-variable-settings-app" "$TMP/log-variable-settings.shay" || fail "compile variable log settings"
+"$SHLANG" -o "$TMP/log-variable-settings-app" "$TMP/log-variable-settings.shay" || fail "compile variable log settings"
 (cd "$TMP" && printf '.txt\ncompiled-custom-log\n' | "$TMP/log-variable-settings-app") || fail "run compiled variable log settings"
 test -f "$TMP/compiled-custom-log.txt" || fail "compiled variable-selected log path"
 grep -q '^Variable-selected log output$' "$TMP/compiled-custom-log.txt" || fail "compiled variable-selected log content"
@@ -1115,7 +1115,7 @@ pass "logindxfl and logindxnm accept runtime variables in the interpreter and co
 cat > "$TMP/log-unknown-variable.shay" <<'EOF'
 $logindxnm missing_name
 EOF
-if "$GSHAI" -o "$TMP/log-unknown-variable" "$TMP/log-unknown-variable.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted unknown log configuration variable"; fi
+if "$SHLANG" -o "$TMP/log-unknown-variable" "$TMP/log-unknown-variable.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted unknown log configuration variable"; fi
 grep -q "log configuration references unknown variable 'missing_name'" "$TMP/err" || fail "unknown log variable diagnostic"
 pass "compiler validates variables used by log configuration directives"
 
@@ -1160,14 +1160,14 @@ $shaiiport [classes.shaii]
 dofunc startup
 $doclass !memory
 EOF
-out=$("$SHAII" "$TMP/classes-main.shay") || fail "interpreter class and dofunc execution"
+out=$("$ISHAI" "$TMP/classes-main.shay") || fail "interpreter class and dofunc execution"
 printf '%s\n' "$out" | grep -q "Standalone function executed$" || fail "dofunc inside .shaii"
 printf '%s\n' "$out" | grep -q "Library class executed$" || fail "doclass inside .shaii"
 printf '%s\n' "$out" | grep -q "Initialization executed$" || fail "nested dofunc call"
 printf '%s\n' "$out" | grep -q "Startup executed$" || fail "top-level dofunc call"
 printf '%s\n' "$out" | grep -q "Memory slot created$" || fail "first class method"
 printf '%s\n' "$out" | grep -q "Memory slot deleted$" || fail "second class method"
-"$GSHAI" -o "$TMP/classes-app" "$TMP/classes-main.shay" || fail "compile class and dofunc program"
+"$SHLANG" -o "$TMP/classes-app" "$TMP/classes-main.shay" || fail "compile class and dofunc program"
 out=$("$TMP/classes-app") || fail "run compiled class and dofunc program"
 printf '%s\n' "$out" | grep -q "Standalone function executed$" || fail "compiled dofunc inside .shaii"
 printf '%s\n' "$out" | grep -q "Library class executed$" || fail "compiled doclass inside .shaii"
@@ -1180,7 +1180,7 @@ pass "dofunc works in .shay and .shaii; doclass executes every method in declara
 cat > "$TMP/dofunc-arguments.shay" <<'EOF'
 dofunc announce()
 EOF
-if "$SHAII" --check "$TMP/dofunc-arguments.shay" >"$TMP/out" 2>"$TMP/err"; then fail "dofunc accepted arguments"; fi
+if "$ISHAI" --check "$TMP/dofunc-arguments.shay" >"$TMP/out" 2>"$TMP/err"; then fail "dofunc accepted arguments"; fi
 pass "dofunc rejects argument syntax"
 
 cat > "$TMP/inpexecdef-callback.shay" <<'EOF'
@@ -1191,9 +1191,9 @@ $inpexecdef open_file()
 $doexec open_file
 EOF
 expected="Input executor callback works"
-out=$("$SHAII" "$TMP/inpexecdef-callback.shay") || fail "interpreter inpexecdef callback"
+out=$("$ISHAI" "$TMP/inpexecdef-callback.shay") || fail "interpreter inpexecdef callback"
 [ "$out" = "$expected" ] || fail "interpreter inpexecdef callback output"
-"$GSHAI" -o "$TMP/inpexecdef-callback-app" "$TMP/inpexecdef-callback.shay" || fail "compile inpexecdef callback"
+"$SHLANG" -o "$TMP/inpexecdef-callback-app" "$TMP/inpexecdef-callback.shay" || fail "compile inpexecdef callback"
 out=$("$TMP/inpexecdef-callback-app") || fail "run compiled inpexecdef callback"
 [ "$out" = "$expected" ] || fail "compiled inpexecdef callback output"
 pass "inpexecdef braces and doexec callbacks work in interpreter and compiler"
@@ -1207,9 +1207,9 @@ $inpexecdef opened()
 }
 forlp($execapp true; ifit 1 == 1 dothis{instxt/>"dothis"}; $doexec opened)
 EOF
-out=$("$SHAII" "$TMP/app-forlp-success.shay") || fail "interpreter app forlp success"
+out=$("$ISHAI" "$TMP/app-forlp-success.shay") || fail "interpreter app forlp success"
 [ "$out" = "$(printf 'dothis\ncallback')" ] || fail "interpreter app forlp dothis and callback"
-"$GSHAI" -o "$TMP/app-forlp-success" "$TMP/app-forlp-success.shay" || fail "compile app forlp success"
+"$SHLANG" -o "$TMP/app-forlp-success" "$TMP/app-forlp-success.shay" || fail "compile app forlp success"
 out=$("$TMP/app-forlp-success") || fail "run compiled app forlp success"
 [ "$out" = "$(printf 'dothis\ncallback')" ] || fail "compiled app forlp dothis and callback"
 
@@ -1221,9 +1221,9 @@ $inpexecdef opened()
 }
 forlp($execapp false; ifit !#false dothis{instxt/>"launch error"}; $doexec opened)
 EOF
-out=$("$SHAII" "$TMP/app-forlp-failure.shay") || fail "interpreter app forlp failure handler"
+out=$("$ISHAI" "$TMP/app-forlp-failure.shay") || fail "interpreter app forlp failure handler"
 [ "$out" = "launch error" ] || fail "interpreter app forlp failure output"
-"$GSHAI" -o "$TMP/app-forlp-failure" "$TMP/app-forlp-failure.shay" || fail "compile app forlp failure"
+"$SHLANG" -o "$TMP/app-forlp-failure" "$TMP/app-forlp-failure.shay" || fail "compile app forlp failure"
 out=$("$TMP/app-forlp-failure") || fail "run compiled app forlp failure"
 [ "$out" = "launch error" ] || fail "compiled app forlp failure output"
 pass "app-execution forlp, general dothis conditions, and success-only doexec work"
@@ -1237,19 +1237,19 @@ $inpexecdef check_registry()
     $doifhex [0x7735 0x27395]
 }
 EOF
-"$SHAII" --check "$TMP/registry-dword-check.shay" || fail "Registry directives parser check"
+"$ISHAI" --check "$TMP/registry-dword-check.shay" || fail "Registry directives parser check"
 pass "wininit Registry import and DWORD directives parse"
-"$GSHAI" -o "$TMP/registry-dword-check-app" "$TMP/registry-dword-check.shay" || fail "compile Registry callback body"
-pass "gshai compiles Registry operations inside inpexecdef callbacks"
+"$SHLANG" -o "$TMP/registry-dword-check-app" "$TMP/registry-dword-check.shay" || fail "compile Registry callback body"
+pass "shlang compiles Registry operations inside inpexecdef callbacks"
 
 cat > "$TMP/illegal-declr.shay" <<'EOF'
 $declr forbidden()
     instxt/>"This must not run"
 finish
 EOF
-if "$SHAII" --check "$TMP/illegal-declr.shay" >"$TMP/out" 2>"$TMP/err"; then fail "\$declr was accepted in .shay"; fi
+if "$ISHAI" --check "$TMP/illegal-declr.shay" >"$TMP/out" 2>"$TMP/err"; then fail "\$declr was accepted in .shay"; fi
 grep -q "'\$declr' is only allowed in .shaii files" "$TMP/err" || fail "declr file-type restriction diagnostic"
-if "$GSHAI" -o "$TMP/illegal-declr" "$TMP/illegal-declr.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted \$declr in .shay"; fi
+if "$SHLANG" -o "$TMP/illegal-declr" "$TMP/illegal-declr.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted \$declr in .shay"; fi
 grep -q "'\$declr' is only allowed in .shaii files" "$TMP/err" || fail "compiler declr file-type restriction diagnostic"
 pass "\$declr is restricted to .shaii files"
 
@@ -1263,14 +1263,14 @@ insval/>scores
 insval/>empty
 EOF
 expected=$(printf 'Ada\nGrace\nLinus\n10\n20\n-3\ntrue')
-out=$("$SHAII" "$TMP/list-literals.shay") || fail "interpreter list literals"
+out=$("$ISHAI" "$TMP/list-literals.shay") || fail "interpreter list literals"
 [ "$out" = "$expected" ] || fail "interpreter list literal output and order"
-pass "shaii parses and outputs string, numeric, boolean, and empty lists"
+pass "ishai parses and outputs string, numeric, boolean, and empty lists"
 
-"$GSHAI" -o "$TMP/list-literals-app" "$TMP/list-literals.shay" || fail "compile list literals"
+"$SHLANG" -o "$TMP/list-literals-app" "$TMP/list-literals.shay" || fail "compile list literals"
 out=$("$TMP/list-literals-app") || fail "run compiled list literals"
 [ "$out" = "$expected" ] || fail "compiler list literal output and order"
-pass "gshai compiles list literals with matching interpreter output"
+pass "shlang compiles list literals with matching interpreter output"
 
 
 cat > "$TMP/list-mutation.shay" <<'EOF'
@@ -1282,22 +1282,22 @@ listremove/>names, 1
 insval/>names
 EOF
 expected=$(printf 'Grace\nKatherine\nLinus')
-out=$("$SHAII" "$TMP/list-mutation.shay") || fail "interpreter list indexing and mutation"
+out=$("$ISHAI" "$TMP/list-mutation.shay") || fail "interpreter list indexing and mutation"
 [ "$out" = "$expected" ] || fail "interpreter list indexing and mutation result"
-pass "shaii indexes, appends, replaces, and removes list items"
+pass "ishai indexes, appends, replaces, and removes list items"
 
-"$GSHAI" -o "$TMP/list-mutation-app" "$TMP/list-mutation.shay" || fail "compile list indexing and mutation"
+"$SHLANG" -o "$TMP/list-mutation-app" "$TMP/list-mutation.shay" || fail "compile list indexing and mutation"
 out=$("$TMP/list-mutation-app") || fail "run compiled list indexing and mutation"
 [ "$out" = "$expected" ] || fail "compiler list indexing and mutation result"
-pass "gshai compiles list indexing and mutation consistently"
+pass "shlang compiles list indexing and mutation consistently"
 
 cat > "$TMP/list-bounds.shay" <<'EOF'
 brew names = ["Ada"]
 insval/>names[1]
 EOF
-if "$SHAII" "$TMP/list-bounds.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted out-of-range list index"; fi
+if "$ISHAI" "$TMP/list-bounds.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted out-of-range list index"; fi
 grep -q "list index 1 is out of range for 'names'" "$TMP/err" || fail "interpreter list bounds diagnostic"
-"$GSHAI" -o "$TMP/list-bounds-app" "$TMP/list-bounds.shay" || fail "compile list bounds test"
+"$SHLANG" -o "$TMP/list-bounds-app" "$TMP/list-bounds.shay" || fail "compile list bounds test"
 if "$TMP/list-bounds-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled app accepted out-of-range list index"; fi
 grep -q "list index out of range for 'names'" "$TMP/err" || fail "compiled list bounds diagnostic"
 pass "interpreter and compiled programs reject out-of-range list indices"
@@ -1317,20 +1317,20 @@ setcontains/>tags, "systems"
 insval/>tags
 EOF
 expected=$(printf 'Ada\nrole = Language designer\ntrue\nfalse\ncompiler\ntools')
-out=$("$SHAII" "$TMP/maps-sets.shay") || fail "interpreter maps and sets"
+out=$("$ISHAI" "$TMP/maps-sets.shay") || fail "interpreter maps and sets"
 [ "$out" = "$expected" ] || fail "interpreter map/set output and mutation"
-pass "shaii creates, indexes, updates, removes, and queries maps and sets"
+pass "ishai creates, indexes, updates, removes, and queries maps and sets"
 
-"$GSHAI" -o "$TMP/maps-sets-app" "$TMP/maps-sets.shay" || fail "compile maps and sets"
+"$SHLANG" -o "$TMP/maps-sets-app" "$TMP/maps-sets.shay" || fail "compile maps and sets"
 out=$("$TMP/maps-sets-app") || fail "run compiled maps and sets"
 [ "$out" = "$expected" ] || fail "compiler map/set output and mutation"
-pass "gshai compiles maps and sets consistently with the interpreter"
+pass "shlang compiles maps and sets consistently with the interpreter"
 
 cat > "$TMP/map-missing.shay" <<'EOF'
 brew user = {"name": "Ada"}
 insval/>user["missing"]
 EOF
-if "$SHAII" "$TMP/map-missing.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a missing map key"; fi
+if "$ISHAI" "$TMP/map-missing.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a missing map key"; fi
 grep -q "unknown map key 'missing'" "$TMP/err" || fail "map missing-key diagnostic"
 pass "map key lookup reports missing keys"
 
@@ -1344,9 +1344,9 @@ insval/>name
 insval/>enabled
 EOF
 expected=$(printf '%s\n' '-12' 'Ada' 'true')
-out=$("$SHAII" "$TMP/typed-values.shay") || fail "interpreter regint and optional scalar types"
+out=$("$ISHAI" "$TMP/typed-values.shay") || fail "interpreter regint and optional scalar types"
 [ "$out" = "$expected" ] || fail "interpreter typed scalar output"
-"$GSHAI" -o "$TMP/typed-values-app" "$TMP/typed-values.shay" || fail "compile regint and optional scalar types"
+"$SHLANG" -o "$TMP/typed-values-app" "$TMP/typed-values.shay" || fail "compile regint and optional scalar types"
 out=$("$TMP/typed-values-app") || fail "run compiled optional scalar types"
 [ "$out" = "$expected" ] || fail "compiler typed scalar output"
 pass "regint, string, and boolean declarations preserve runtime values"
@@ -1375,9 +1375,9 @@ clsfor
 insval/>height
 EOF
 expected=$(printf '1\n4\n7\n1\n2\n0.5\n1\n1.5\n8\n6\n4\n2\n2\n4\n8\n8\n4\n2\n1.5')
-out=$("$SHAII" "$TMP/forlp-numeric.shay") || fail "interpreter forlp and typed numeric declarations"
+out=$("$ISHAI" "$TMP/forlp-numeric.shay") || fail "interpreter forlp and typed numeric declarations"
 [ "$out" = "$expected" ] || fail "interpreter forlp numeric results"
-"$GSHAI" -o "$TMP/forlp-numeric-app" "$TMP/forlp-numeric.shay" || fail "compile forlp and typed numeric declarations"
+"$SHLANG" -o "$TMP/forlp-numeric-app" "$TMP/forlp-numeric.shay" || fail "compile forlp and typed numeric declarations"
 out=$("$TMP/forlp-numeric-app") || fail "run compiled forlp numeric declarations"
 [ "$out" = "$expected" ] || fail "compiled forlp numeric results"
 pass "forlp executes integer and decimal counters consistently in interpreter and native compiler"
@@ -1391,18 +1391,18 @@ osec delay / 2
 instxt/>"osec completed"
 EOF
 expected="osec completed"
-out=$("$SHAII" "$TMP/osec.shay") || fail "interpreter osec duration and variables"
+out=$("$ISHAI" "$TMP/osec.shay") || fail "interpreter osec duration and variables"
 [ "$out" = "$expected" ] || fail "interpreter osec output"
-"$GSHAI" -o "$TMP/osec-app" "$TMP/osec.shay" || fail "compile osec duration and variables"
+"$SHLANG" -o "$TMP/osec-app" "$TMP/osec.shay" || fail "compile osec duration and variables"
 out=$("$TMP/osec-app") || fail "run compiled osec duration and variables"
 [ "$out" = "$expected" ] || fail "compiled osec output"
-"$SHAII" --check "$TMP/osec.shay" >/dev/null || fail "osec syntax check"
+"$ISHAI" --check "$TMP/osec.shay" >/dev/null || fail "osec syntax check"
 cat > "$TMP/osec-negative.shay" <<'EOF'
 osec -0.1
 EOF
-if "$SHAII" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a negative osec duration"; fi
+if "$ISHAI" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a negative osec duration"; fi
 grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "interpreter negative osec diagnostic"
-"$GSHAI" -o "$TMP/osec-negative-app" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile negative osec test"; }
+"$SHLANG" -o "$TMP/osec-negative-app" "$TMP/osec-negative.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile negative osec test"; }
 if "$TMP/osec-negative-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled program accepted a negative osec duration"; fi
 grep -q "osec duration must be a finite, non-negative number" "$TMP/err" || fail "compiled negative osec diagnostic"
 pass "osec pauses for decimal and variable durations in both runtimes and rejects negative durations"
@@ -1419,9 +1419,9 @@ dofunc pauseit
 instxt/>"function pause completed"
 EOF
 expected="function pause completed"
-out=$("$SHAII" "$TMP/osec-function.shay") || fail "interpreter osec inside function"
+out=$("$ISHAI" "$TMP/osec-function.shay") || fail "interpreter osec inside function"
 [ "$out" = "$expected" ] || fail "interpreter function osec output"
-"$GSHAI" -o "$TMP/osec-function-app" "$TMP/osec-function.shay" || fail "compile osec inside function"
+"$SHLANG" -o "$TMP/osec-function-app" "$TMP/osec-function.shay" || fail "compile osec inside function"
 out=$("$TMP/osec-function-app") || fail "run compiled function osec"
 [ "$out" = "$expected" ] || fail "compiled function osec output"
 pass "osec works inside declared functions in both runtimes"
@@ -1429,20 +1429,20 @@ pass "osec works inside declared functions in both runtimes"
 cat > "$TMP/brew-numeric.shay" <<'EOF'
 brew count = 3
 EOF
-if "$SHAII" --check "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew accepted a numeric variable"; fi
+if "$ISHAI" --check "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "brew accepted a numeric variable"; fi
 grep -q 'brew cannot declare numeric values; use \$regint or \$regdec' "$TMP/err" || fail "brew numeric restriction diagnostic"
 pass "brew leaves numeric declarations to regint and regdec"
-if "$GSHAI" -o "$TMP/brew-numeric-app" "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a numeric brew variable"; fi
+if "$SHLANG" -o "$TMP/brew-numeric-app" "$TMP/brew-numeric.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a numeric brew variable"; fi
 grep -q 'brew cannot declare numeric values; use \$regint or \$regdec' "$TMP/err" || fail "compiler brew numeric restriction diagnostic"
-pass "gshai rejects numeric brew declarations too"
+pass "shlang rejects numeric brew declarations too"
 
 
 cat > "$TMP/type-mismatch.shay" <<'EOF'
 $regint age = 12.5
 EOF
-if "$SHAII" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a typed initializer mismatch"; fi
+if "$ISHAI" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted a typed initializer mismatch"; fi
 grep -q "type mismatch for 'age': expected integer, got decimal" "$TMP/err" || fail "typed initializer mismatch diagnostic"
-if "$GSHAI" -o "$TMP/type-mismatch-app" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a typed initializer mismatch"; fi
+if "$SHLANG" -o "$TMP/type-mismatch-app" "$TMP/type-mismatch.shay" >"$TMP/out" 2>"$TMP/err"; then fail "compiler accepted a typed initializer mismatch"; fi
 grep -q "type mismatch for 'age': expected integer, got decimal" "$TMP/err" || fail "compiler typed initializer mismatch diagnostic"
 pass "interpreter and compiler reject incompatible typed initializers"
 
@@ -1464,9 +1464,9 @@ catchit outer_problem
 endtry
 EOF
 expected=$(printf 'validation: bad input\nouter: second failure')
-out=$("$SHAII" "$TMP/try-catch.shay") || fail "interpreter structured try/catch"
+out=$("$ISHAI" "$TMP/try-catch.shay") || fail "interpreter structured try/catch"
 [ "$out" = "$expected" ] || fail "interpreter structured error values"
-"$GSHAI" -o "$TMP/try-catch-app" "$TMP/try-catch.shay" || fail "compile structured try/catch"
+"$SHLANG" -o "$TMP/try-catch-app" "$TMP/try-catch.shay" || fail "compile structured try/catch"
 out=$("$TMP/try-catch-app") || fail "run compiled structured try/catch"
 [ "$out" = "$expected" ] || fail "compiler structured error values"
 pass "tryit/catchit handles categorized errors and nested catches in both runtimes"
@@ -1474,9 +1474,9 @@ pass "tryit/catchit handles categorized errors and nested catches in both runtim
 cat > "$TMP/unhandled-error.shay" <<'EOF'
 throwit/>io, "file missing"
 EOF
-if "$SHAII" "$TMP/unhandled-error.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted an unhandled structured error"; fi
+if "$ISHAI" "$TMP/unhandled-error.shay" >"$TMP/out" 2>"$TMP/err"; then fail "interpreter accepted an unhandled structured error"; fi
 grep -q "io: file missing" "$TMP/err" || fail "interpreter unhandled error diagnostic"
-"$GSHAI" -o "$TMP/unhandled-error-app" "$TMP/unhandled-error.shay" || fail "compile unhandled structured error"
+"$SHLANG" -o "$TMP/unhandled-error-app" "$TMP/unhandled-error.shay" || fail "compile unhandled structured error"
 if "$TMP/unhandled-error-app" >"$TMP/out" 2>"$TMP/err"; then fail "compiled app accepted an unhandled structured error"; fi
 grep -q "io: file missing" "$TMP/err" || fail "compiler unhandled error diagnostic"
 pass "unhandled structured errors preserve their category and message"
@@ -1494,9 +1494,9 @@ filedelete/>"$TMP/data.txt"
 fileexists/>"$TMP/data.txt"
 EOF
 expected=$(printf 'Hello world\ntrue\ntrue\ntrue\nfalse')
-out=$("$SHAII" "$TMP/file-api.shay") || fail "interpreter file and directory APIs"
+out=$("$ISHAI" "$TMP/file-api.shay") || fail "interpreter file and directory APIs"
 [ "$out" = "$expected" ] || { printf "expected:\n%s\nactual:\n%s\n" "$expected" "$out" >&2; fail "interpreter file API results"; }
-"$GSHAI" -o "$TMP/file-api-app" "$TMP/file-api.shay" || fail "compile file and directory APIs"
+"$SHLANG" -o "$TMP/file-api-app" "$TMP/file-api.shay" || fail "compile file and directory APIs"
 out=$("$TMP/file-api-app") || fail "run compiled file and directory APIs"
 [ "$out" = "$expected" ] || fail "compiler file API results"
 pass "interpreter and compiler read, write, append, test, create, and delete files/directories"
@@ -1508,11 +1508,11 @@ filewrite/>"$TMP/check-created.txt", "must not be written"
 filedelete/>"$TMP/check-delete-target.txt"
 dircreate/>"$TMP/check-created-dir"
 EOF
-"$SHAII" --check "$TMP/check-no-side-effects.shay" >/dev/null || fail "check-only file operation validation"
+"$ISHAI" --check "$TMP/check-no-side-effects.shay" >/dev/null || fail "check-only file operation validation"
 [ ! -e "$TMP/check-created.txt" ] || fail "--check created a file"
 [ -f "$TMP/check-delete-target.txt" ] || fail "--check deleted a file"
 [ ! -e "$TMP/check-created-dir" ] || fail "--check created a directory"
-pass "shaii --check validates file operations without changing the filesystem"
+pass "ishai --check validates file operations without changing the filesystem"
 
 # The Make pre-build pass scans project .shay files and ignores generated build output.
 mkdir -p "$TMP/prebuild-project/sub" "$TMP/prebuild-project/build"
@@ -1522,12 +1522,12 @@ EOF
 cat > "$TMP/prebuild-project/build/ignored.shay" <<'EOF'
 $useentry Reginit
 EOF
-sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "valid automatic pre-build check"; }
+sh "$ROOT/scripts/shay-prebuild-check.sh" "$ISHAI" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "valid automatic pre-build check"; }
 grep -q "main.shay: no errors" "$TMP/out" || fail "pre-build check did not validate project source"
 cat > "$TMP/prebuild-project/sub/bad.shay" <<'EOF'
 $useentry Reginit
 EOF
-if sh "$ROOT/scripts/shay-prebuild-check.sh" "$SHAII" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err"; then fail "pre-build check accepted invalid source"; fi
+if sh "$ROOT/scripts/shay-prebuild-check.sh" "$ISHAI" "$TMP/prebuild-project" >"$TMP/out" 2>"$TMP/err"; then fail "pre-build check accepted invalid source"; fi
 grep -q "unknown or invalid useentry 'Reginit'" "$TMP/err" || fail "pre-build check source diagnostic"
 if grep -q "ignored.shay" "$TMP/out" "$TMP/err"; then fail "pre-build check scanned generated build output"; fi
 pass "automatic pre-build check validates project sources, dependencies, and reports failures"
@@ -1540,9 +1540,9 @@ catchit problem
 endtry
 EOF
 expected="io: cannot read file '$TMP/missing.txt'"
-out=$("$SHAII" "$TMP/file-error.shay") || fail "interpreter catches file errors"
+out=$("$ISHAI" "$TMP/file-error.shay") || fail "interpreter catches file errors"
 [ "$out" = "$expected" ] || fail "interpreter file error category"
-"$GSHAI" -o "$TMP/file-error-app" "$TMP/file-error.shay" || fail "compile caught file error"
+"$SHLANG" -o "$TMP/file-error-app" "$TMP/file-error.shay" || fail "compile caught file error"
 out=$("$TMP/file-error-app") || fail "run caught file error"
 [ "$out" = "$expected" ] || fail "compiler file error category"
 pass "filesystem failures become catchable structured io errors"
@@ -1551,10 +1551,10 @@ pass "filesystem failures become catchable structured io errors"
 cat > "$TMP/process-api.shay" <<'EOF'
 runproc/>"cmake", "--version"
 EOF
-out=$("$SHAII" "$TMP/process-api.shay") || fail "interpreter runproc"
+out=$("$ISHAI" "$TMP/process-api.shay") || fail "interpreter runproc"
 last=$(printf '%s\n' "$out" | tail -n 1)
 [ "$last" = "0" ] || fail "interpreter runproc exit code"
-"$GSHAI" -o "$TMP/process-api-app" "$TMP/process-api.shay" || fail "compile runproc"
+"$SHLANG" -o "$TMP/process-api-app" "$TMP/process-api.shay" || fail "compile runproc"
 out=$("$TMP/process-api-app") || fail "run compiled runproc"
 last=$(printf '%s\n' "$out" | tail -n 1)
 [ "$last" = "0" ] || fail "compiler runproc exit code"
@@ -1562,9 +1562,9 @@ last=$(printf '%s\n' "$out" | tail -n 1)
 cat > "$TMP/process-missing.shay" <<'EOF'
 runproc/>"shay-program-that-does-not-exist-xyz"
 EOF
-out=$("$SHAII" "$TMP/process-missing.shay") || fail "interpreter missing process result"
+out=$("$ISHAI" "$TMP/process-missing.shay") || fail "interpreter missing process result"
 [ "$out" = "127" ] || fail "interpreter missing process exit code"
-"$GSHAI" -o "$TMP/process-missing-app" "$TMP/process-missing.shay" || fail "compile missing process"
+"$SHLANG" -o "$TMP/process-missing-app" "$TMP/process-missing.shay" || fail "compile missing process"
 out=$("$TMP/process-missing-app") || fail "run compiled missing process"
 [ "$out" = "127" ] || fail "compiler missing process exit code"
 pass "runproc launches executables with explicit argv and returns their exit status without a shell"
@@ -1610,20 +1610,20 @@ $dothis
 $uiFinish
 EOF
 
-"$SHAII" --check "$TMP/integrated-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "shaii checks integrated .shui"; }
-grep -q 'no errors' "$TMP/out" || fail "shaii .shui check message"
-out=$("$SHAII" "$TMP/integrated-ui.shui") || fail "shaii runs embedded .shui logic"
-[ "$out" = "Initial" ] || fail "shaii .shui runtime output"
-pass "shaii validates and interprets Shay logic embedded in .shui with its .shuil adapter"
+"$ISHAI" --check "$TMP/integrated-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "ishai checks integrated .shui"; }
+grep -q 'no errors' "$TMP/out" || fail "ishai .shui check message"
+out=$("$ISHAI" "$TMP/integrated-ui.shui") || fail "ishai runs embedded .shui logic"
+[ "$out" = "Initial" ] || fail "ishai .shui runtime output"
+pass "ishai validates and interprets Shay logic embedded in .shui with its .shuil adapter"
 
-"$GSHAI" -o "$TMP/integrated-ui-app" "$TMP/integrated-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "gshai compiles integrated .shui"; }
-pass "gshai compiles .shui through the shared Shay compiler and runtime"
+"$SHLANG" -o "$TMP/integrated-ui-app" "$TMP/integrated-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "shlang compiles integrated .shui"; }
+pass "shlang compiles .shui through the shared Shay compiler and runtime"
 test -f "$TMP/integrated-ui-app.html" || fail "browser .shui did not emit its HTML renderer output"
 grep -q '<div id="mainPanel" class="shay-square">' "$TMP/integrated-ui-app.html" || fail "browser renderer did not emit the declared square"
 grep -q 'data-shay-onclick="doCalc"' "$TMP/integrated-ui-app.html" || fail "browser renderer did not preserve its Shay event binding"
 grep -q 'data-shay-bind="displayName"' "$TMP/integrated-ui-app.html" || fail "browser renderer did not preserve its state binding"
 grep -q 'setInterval(heartbeat,3000)' "$TMP/integrated-ui-app.html" || fail "browser renderer did not emit runtime lifecycle heartbeat"
-pass "gshai emits browser HTML controls from .shui drawui declarations"
+pass "shlang emits browser HTML controls from .shui drawui declarations"
 token=$(sed -n 's/.*const token="\([^"]*\)";.*/\1/p' "$TMP/integrated-ui-app.html")
 [ -n "$token" ] || fail "browser HTML did not include its runtime token"
 "$TMP/integrated-ui-app" >"$TMP/ui-server-out" 2>"$TMP/ui-server-err" &
@@ -1688,9 +1688,9 @@ $useentry uiinit
 $dothis
 $uiFinish
 EOF
-"$SHAII" --check "$TMP/windows-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "shaii checks Windows .shui"; }
-"$GSHAI" -o "$TMP/windows-ui-app" "$TMP/windows-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "gshai compiles Windows .shui"; }
-out=$("$SHAII" "$TMP/windows-ui.shui") || fail "shaii runs Windows .shui logic"
+"$ISHAI" --check "$TMP/windows-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "ishai checks Windows .shui"; }
+"$SHLANG" -o "$TMP/windows-ui-app" "$TMP/windows-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "shlang compiles Windows .shui"; }
+out=$("$ISHAI" "$TMP/windows-ui.shui") || fail "ishai runs Windows .shui logic"
 [ "$out" = "Windows guest" ] || fail "Windows .shui runtime output"
 pass "browser and Windows UI class activation route through Shay's existing class runtime"
 test -f "$TMP/windows-ui-app.cs" || fail "Windows .shui did not emit its C# renderer output"
@@ -1748,17 +1748,17 @@ $useentry uiinit
 $dothis
 $uiFinish
 EOF
-"$SHAII" --check "$TMP/windows-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "shaii validates Windows .shui with Mouz adapter"; }
+"$ISHAI" --check "$TMP/windows-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "ishai validates Windows .shui with Mouz adapter"; }
 pass "Windows .shui validates a .shuil adapter that selects Mouz and references a .mozf source"
-if "$GSHAI" -o "$TMP/windows-mouz-ui-app" "$TMP/windows-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err"; then
-    fail "gshai silently generated a legacy Windows renderer for the Mouz adapter"
+if "$SHLANG" -o "$TMP/windows-mouz-ui-app" "$TMP/windows-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err"; then
+    fail "shlang silently generated a legacy Windows renderer for the Mouz adapter"
 fi
 grep -q "native Mouz window generation is not yet implemented" "$TMP/err" || { cat "$TMP/err" >&2; fail "Mouz backend did not report its implementation boundary"; }
-pass "gshai refuses to silently substitute the legacy C# renderer for a Mouz Windows adapter"
+pass "shlang refuses to silently substitute the legacy C# renderer for a Mouz Windows adapter"
 
 sed 's/windows-main.mozf/missing-window.mozf/' "$TMP/windows-mouzutil.shuil" > "$TMP/windows-missing-mouzutil.shuil"
 sed 's/windows-mouzutil.shuil/windows-missing-mouzutil.shuil/' "$TMP/windows-mouz-ui.shui" > "$TMP/windows-missing-mouz-ui.shui"
-if "$SHAII" --check "$TMP/windows-missing-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err"; then
+if "$ISHAI" --check "$TMP/windows-missing-mouz-ui.shui" >"$TMP/out" 2>"$TMP/err"; then
     fail "SHUI accepted a missing Mouz source file"
 fi
 grep -q "cannot open Mouz source" "$TMP/err" || { cat "$TMP/err" >&2; fail "missing Mouz source diagnostic"; }
@@ -1780,22 +1780,22 @@ elseit
     instxt/>"Unknown serial number"
 exec
 EOF
-out=$(printf '8271942\n' | "$SHAII" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list match"
+out=$(printf '8271942\n' | "$ISHAI" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list match"
 [ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "interpreter embedded serial-list match output"
-out=$(printf '1234567\n' | "$SHAII" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list rejection"
+out=$(printf '1234567\n' | "$ISHAI" "$TMP/embedded-serials/main.shay") || fail "interpreter embedded serial-list rejection"
 [ "$out" = "$(printf 'Serial Number: Unknown serial number')" ] || fail "interpreter embedded serial-list rejection output"
-pass "shaii compares input strings against every exact non-empty line in an embedded text resource"
+pass "ishai compares input strings against every exact non-empty line in an embedded text resource"
 
-"$GSHAI" -o "$TMP/embedded-serials/serial-app" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list executable"; }
+"$SHLANG" -o "$TMP/embedded-serials/serial-app" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list executable"; }
 out=$(printf '5193820\n' | "$TMP/embedded-serials/serial-app") || fail "run embedded serial-list executable"
 [ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "compiled embedded serial-list match output"
 out=$(printf '1234567\n' | "$TMP/embedded-serials/serial-app") || fail "run embedded serial-list rejection"
 [ "$out" = "$(printf 'Serial Number: Unknown serial number')" ] || fail "compiled embedded serial-list rejection output"
-pass "gshai embeds the complete text resource into standalone executables"
+pass "shlang embeds the complete text resource into standalone executables"
 
-"$GSHAI" -ob "$TMP/embedded-serials/serial-main.sho" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list object"; }
+"$SHLANG" -ob "$TMP/embedded-serials/serial-main.sho" "$TMP/embedded-serials/main.shay" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "compile embedded serial-list object"; }
 rm "$TMP/embedded-serials/serials.txt"
-"$GSHAI" -o "$TMP/embedded-serials/serial-object-app" "$TMP/embedded-serials/serial-main.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link embedded serial-list object without source text file"; }
+"$SHLANG" -o "$TMP/embedded-serials/serial-object-app" "$TMP/embedded-serials/serial-main.sho" >"$TMP/out" 2>"$TMP/err" || { cat "$TMP/out" "$TMP/err" >&2; fail "link embedded serial-list object without source text file"; }
 out=$(printf '9384531\n' | "$TMP/embedded-serials/serial-object-app") || fail "run linked embedded serial-list object"
 [ "$out" = "$(printf 'Serial Number: Serial accepted')" ] || fail "linked object did not retain its embedded serial list"
 pass ".sho objects retain embedded text resources through a later link, without the original .txt file"
