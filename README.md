@@ -2,8 +2,8 @@
 
 Shay is an independent hybrid programming language with a C11 runtime and a C++20 compiler toolchain. It provides two separate command-line programs:
 
-- **`gshai`** — the Shay compiler. It creates native executables or relocatable `.sho` object files.
-- **`shaii`** — the Shay interpreter. It runs Shay source files and provides syntax-check mode.
+- **`shlang`** — the Shay compiler. It creates native executables or relocatable `.sho` object files.
+- **`ishai`** — the Shay interpreter. It runs Shay source files and provides syntax-check mode.
 - **`shentrypak`** — the entry-package compiler. It validates `.shay` entry declarations and writes binary `.shpak` packages.
 
 Shay has its own original grammar and vocabulary, including `brew` for variable declarations and `instxt/>"..."` for text output.
@@ -15,7 +15,7 @@ Shay has its own original grammar and vocabulary, including `brew` for variable 
 | `.shay` | Shay program |
 | `.shaii` | Shay library |
 | `.shaz` | Zeccur task file |
-| `.shui` | Shay UI application source, processed by `gshai` or `shaii`; composes language entries |
+| `.shui` | Shay UI application source, processed by `shlang` or `ishai`; composes language entries |
 | `.shuil` | Shay UI adapter, loaded by `.shui`; configures the platform translator and its language backbone |
 | `.sho` | Compiled Shay object file (native relocatable object) |
 | `.shpak` | Compiled binary Shay language-entry package |
@@ -55,7 +55,7 @@ $useentry varinit
 $useentry funcinit
 ```
 
-Compile entry-source files with `shentrypak source.shay -o entryname.shpak`; it reports source locations and caret diagnostics for malformed declarations. Install packages recursively with `make insent ~/your_shpak_folder`. `gshai` compiles applications, while `shentrypak` compiles entry packages. Legacy `.shaye` packages remain readable during migration.
+Compile entry-source files with `shentrypak source.shay -o entryname.shpak`; it reports source locations and caret diagnostics for malformed declarations. Install packages recursively with `make insent ~/your_shpak_folder`. `shlang` compiles applications, while `shentrypak` compiles entry packages. Legacy `.shaye` packages remain readable during migration.
 
 For UI applications, add $useentry uiinit. The .shuil adapter—not $useentry—selects Browser or Windows and its translation backend. See [the useentry specification](docs/USEENTRY_SPEC.md) for the full catalog and [the SHAY UI specification](docs/SHUI_SPEC.md) for UI source structure.
 
@@ -123,7 +123,7 @@ insval/>name
 insval/>first, second, third
 ```
 
-The interpreter and compiled executables both read from standard input. `shaii --check` does not wait for input. The first implementation supports `inpvarforw` at the top level of a program.
+The interpreter and compiled executables both read from standard input. `ishai --check` does not wait for input. The first implementation supports `inpvarforw` at the top level of a program.
 
 ### Configure log files
 
@@ -153,15 +153,15 @@ make
 This builds both tools:
 
 ```sh
-./build/gshai --version
-./build/shaii --version
+./build/shlang --version
+./build/ishai --version
 ```
 
 ## Interpret Shay source
 
 ```sh
-./build/shaii examples/hello.shay
-./build/shaii --check examples/hello.shay
+./build/ishai examples/hello.shay
+./build/ishai --check examples/hello.shay
 ```
 
 ## Compile Shay source
@@ -169,7 +169,7 @@ This builds both tools:
 ### Create a standalone executable with `-o`
 
 ```sh
-./build/gshai -o examples/hello.shay
+./build/shlang -o examples/hello.shay
 # Produces examples/hello (a runnable executable)
 ./examples/hello
 ```
@@ -177,13 +177,13 @@ This builds both tools:
 You can choose the executable path:
 
 ```sh
-./build/gshai -o bin/my-program examples/hello.shay
+./build/shlang -o bin/my-program examples/hello.shay
 ```
 
 A project can also be compiled from multiple source roots. Files are loaded in the order supplied and share one program namespace and runtime state:
 
 ```sh
-./build/gshai -o bin/my-program src/main.shay src/ui.shay src/tasks.shaz
+./build/shlang -o bin/my-program src/main.shay src/ui.shay src/tasks.shaz
 ```
 
 Use the same form with `-ob output.sho` to produce one relocatable object containing all supplied source roots. An explicit output path is required when compiling more than one source file. Imports remain relative to the file containing each import, and duplicate imports are loaded only once.
@@ -191,14 +191,14 @@ Use the same form with `-ob output.sho` to produce one relocatable object contai
 ### Create a native object file with `-ob`
 
 ```sh
-./build/gshai -ob examples/hello.shay
+./build/shlang -ob examples/hello.shay
 # Produces examples/hello.sho
 ```
 
 You can also choose an explicit `.sho` output path:
 
 ```sh
-./build/gshai -ob build/hello-object.sho examples/hello.shay
+./build/shlang -ob build/hello-object.sho examples/hello.shay
 ```
 
 The `.sho` file is a native relocatable object. It exports `shay_program_entry` and includes the minimal runtime write function used by the currently supported language subset, so it can be linked with a host entry point.
@@ -208,7 +208,7 @@ The `.sho` file is a native relocatable object. It exports `shay_program_entry` 
 Compiler flags use Shay's own `--shay...` spelling and can appear before or after the output mode and source path:
 
 ```sh
-./build/gshai --shaywall --shaywextra --shayo2 -o examples/hello examples/hello.shay
+./build/shlang --shaywall --shaywextra --shayo2 -o examples/hello examples/hello.shay
 ```
 
 | Shay flag | Native compiler option | Meaning |
@@ -220,23 +220,23 @@ Compiler flags use Shay's own `--shay...` spelling and can appear before or afte
 | `--shayo2` | `-O2` | Standard optimization (default) |
 | `--shayo3` | `-O3` | Aggressive optimization |
 
-These flags configure the native C++ compiler used by `gshai`; they do not change Shay source syntax. The existing `-o` and `-ob` output modes remain supported.
+These flags configure the native C++ compiler used by `shlang`; they do not change Shay source syntax. The existing `-o` and `-ob` output modes remain supported.
 
 ## Make targets
 
-- `make` — run the automatic Shay pre-build check, then build `gshai`, `shaii`, and `shentrypak`.
+- `make` — run the automatic Shay pre-build check, then build `shlang`, `ishai`, and `shentrypak`.
 - `make run PROGRAM=examples/hello.shay` — interpret a source file.
 - `make check PROGRAM=examples/hello.shay` — validate project sources, then check the selected source file.
 - `make compile PROGRAM=examples/hello.shay` — validate project sources, then emit a `.sho` object.
 - `make executable PROGRAM=examples/hello.shay` — validate project sources, then emit a standalone executable.
 - `make test` — validate project sources, then run interpreter and compiler regression tests.
 
-Before building the compiler or entry packer, Make runs `shaii --check` on every project `.shay` source. The check follows each source's imports, enabled entry packages, and referenced resources; it reports file-and-line diagnostics and stops the build if any source fails. Generated `build`, `.git`, `node_modules`, and `.venv` directories are excluded. Set `SHAY_CHECK_ROOT=src` (or another source directory) to narrow the scan. Check-only mode does not run applications or mutate files/directories.
+Before building the compiler or entry packer, Make runs `ishai --check` on every project `.shay` source. The check follows each source's imports, enabled entry packages, and referenced resources; it reports file-and-line diagnostics and stops the build if any source fails. Generated `build`, `.git`, `node_modules`, and `.venv` directories are excluded. Set `SHAY_CHECK_ROOT=src` (or another source directory) to narrow the scan. Check-only mode does not run applications or mutate files/directories.
 
 ## Architecture
 
-- `src/gshai.cpp`: compiler driver and native code generation.
-- `src/shaii.cpp`: interpreter and source execution.
+- `src/shlang.cpp`: compiler driver and native code generation.
+- `src/ishai.cpp`: interpreter and source execution.
 - `src/lexer.cpp`, `src/parser.cpp`: shared frontend.
 - `src/runtime.c` / `src/runtime.h`: interpreter runtime primitives.
 - `examples/`: runnable Shay examples.
@@ -263,13 +263,13 @@ These are target capabilities, not claims that the bootstrap currently implement
 Shay UI is a source format within Shay, not a separate language. Pass `.shui` files directly to the normal tools:
 
 ```sh
-./build/shaii --check examples/browser-demo.shui
-./build/shaii examples/browser-demo.shui
-./build/gshai -o build/browser-demo examples/browser-demo.shui
+./build/ishai --check examples/browser-demo.shui
+./build/ishai examples/browser-demo.shui
+./build/shlang -o build/browser-demo examples/browser-demo.shui
 ./build/browser-demo
 # On a desktop, Shay opens build/browser-demo.html automatically
 
-./build/gshai -o build/windows-demo examples/windows-demo.shui
+./build/shlang -o build/windows-demo examples/windows-demo.shui
 dotnet build build/windows-demo.csproj
 # Run build/windows-demo-ui.exe
 ```
