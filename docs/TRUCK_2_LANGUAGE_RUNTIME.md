@@ -5,7 +5,7 @@ This document defines an implementation plan for expanding Shay's language and r
 ## Compatibility rules
 
 - Existing valid `.shay`, `.shaii`, and `.shaz` programs must keep their current behavior.
-- The compiler (`gshai`) and interpreter (`shaii`) must share parsing, validation, and runtime semantics wherever practical.
+- The compiler (`shlang`) and interpreter (`ishai`) must share parsing, validation, and runtime semantics wherever practical.
 - New syntax must have diagnostics with source file, line, and column.
 - Every feature needs interpreter tests, compiler tests, and regression coverage before it is marked complete.
 - No feature should require users to install a heavyweight runtime just to run a basic Shay program.
@@ -20,7 +20,7 @@ Introduce a small, predictable set of built-in collection types:
 - Maps: key/value collections with deterministic key/value semantics.
 - Sets: unique values (later milestone if list/map implementation is stable).
 
-Required operations: creation, indexing, insertion, removal, length, iteration, and safe bounds/key errors. Mutation semantics must be identical in `shaii` and `gshai`.
+Required operations: creation, indexing, insertion, removal, length, iteration, and safe bounds/key errors. Mutation semantics must be identical in `ishai` and `shlang`.
 
 Avoid implicit conversion between unrelated collection types.
 
