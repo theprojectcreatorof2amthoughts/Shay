@@ -12,7 +12,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #ifdef _WIN32
+#include <io.h>
 #include <process.h>
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -189,9 +191,9 @@ bool diagnostics_color_enabled(){
 }
 void print_diagnostics(const Context&ctx){
  const bool color=diagnostics_color_enabled();
- constexpr const char*reset="\\033[0m";
- constexpr const char*location_color="\\033[1;36m";
- constexpr const char*error_color="\\033[1;31m";
+ constexpr const char*reset="\033[0m";
+ constexpr const char*location_color="\033[1;36m";
+ constexpr const char*error_color="\033[1;31m";
  for(const auto&d:ctx.diagnostics){
   std::cerr<<(color?location_color:"")<<d.file.string()<<':'<<d.line<<':'<<d.column
            <<(color?reset:"")<<": "<<(color?error_color:"")<<"error"<<(color?reset:"")
